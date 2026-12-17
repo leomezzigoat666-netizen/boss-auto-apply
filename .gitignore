@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 浏览器登录态（含 Boss Cookie / LocalStorage，绝对不要提交）
+_chrome_prof/
+.chrome_prof/
+*_chrome_prof/
+
+# 运行产物：投递记录、职位池、调研结果、生成的简历 PDF/HTML、日志与截图
+reports/
+data/
+*.log
+
+# 真实的个人配置（只保留示例 example.json）
+profiles/*.json
+!profiles/example.json
+
+# 真实照片（只保留目录占位）
+assets/*
+!assets/.gitkeep
+
+# 本机临时文件
+_probe.txt
+.DS_Store
+Thumbs.db
