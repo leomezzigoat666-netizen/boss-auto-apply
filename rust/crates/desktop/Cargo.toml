@@ -1,0 +1,20 @@
+[package]
+name = "desktop"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "AutoToBoss"
+path = "src/main.rs"
+
+[dependencies]
+contract = { workspace = true }
+data = { workspace = true }
+api = { workspace = true }
+tao = { workspace = true }
+wry = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+reqwest = { workspace = true }

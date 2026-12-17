@@ -1,0 +1,24 @@
+[package]
+name = "services"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+contract = { workspace = true }
+data = { workspace = true }
+engine = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+reqwest = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+# TASK-04 测试支持：假 9222 WS mock（tokio-tungstenite/futures-util）与 records 计数断言（rusqlite）。
+# 仅测试期依赖，不改生产依赖/契约。
+tokio-tungstenite = { workspace = true }
+futures-util = { workspace = true }
+rusqlite = { workspace = true }

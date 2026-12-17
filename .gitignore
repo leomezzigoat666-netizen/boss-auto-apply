@@ -8,8 +8,9 @@ _chrome_prof/
 *_chrome_prof/
 
 # 运行产物：投递记录、职位池、调研结果、生成的简历 PDF/HTML、日志与截图
+# 仅忽略仓库根目录的 data/（Python 运行产物）；勿吞掉 rust/crates/data/ 源码 crate
 reports/
-data/
+/data/
 *.log
 
 # 真实的个人配置（只保留示例 example.json）
@@ -20,7 +21,37 @@ profiles/*.json
 assets/*
 !assets/.gitkeep
 
+# 工作站 SQLite 数据库（唯一事实来源，含真实数据，绝不提交）
+*.db
+*.db-wal
+*.db-shm
+server/data/workstation.db
+
+# 前端构建产物与依赖
+web/dist/
+node_modules/
+web/node_modules/
+web/package-lock.json
+web/*.tsbuildinfo
+
+# PyInstaller 构建产物：仅提交最终 exe 交付物（build/ 与其余产物不入库）
+build/
+dist/*
+!dist/AutoToBoss.exe
+
 # 本机临时文件
+.tmp/
 _probe.txt
 .DS_Store
 Thumbs.db
+.codebuddy/
+.devflow/
+
+# graphify: local AST graph, generated — not committed
+graphify-out/
+artifacts/
+CODEBUDDY.md
+
+# 协作文档（docs/ 与 .agents/）由用户主动忽略，不纳入版本控制
+docs/
+.agents/

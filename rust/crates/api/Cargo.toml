@@ -1,0 +1,23 @@
+[package]
+name = "api"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+contract = { workspace = true }
+data = { workspace = true }
+engine = { workspace = true }
+services = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+axum = { workspace = true }
+utoipa = { workspace = true }
+rust-embed = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[dev-dependencies]
+# TASK-04 测试支持：axum Router::oneshot 需要 tower::ServiceExt（仅测试，不改生产依赖/契约）
+tower = { version = "0.5", features = ["util"] }

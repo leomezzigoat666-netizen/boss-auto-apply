@@ -1,0 +1,65 @@
+//! 简历路由：渲染/预览/下载/sync/projects.sync（后两者须 confirm=true）。
+use axum::extract::{Path, Query, State};
+use axum::Json;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use contract::error::{confirm_required, not_found, ApiError};
+
+fn verify(confirm: bool) -> Result<(), ApiError> { if !confirm { Err(confirm_required()) } else { Ok(()) } }
+
+/// POST /api/resume/render
+pub async fn render(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    let key = body.get("profile").and_then(|v| v.as_str()).unwrap_or("");
+    Ok(Json(services::resume::render_pdf(&state.ctx, key).await?))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PreviewQuery { #[serde(default)] pub profile: String }
+
+/// GET /api/resume/preview
+pub async fn preview(Query(q): Query<PreviewQuery>) -> ApiResult<Json<Value>> {
+    Ok(Json(services::resume::preview(&q.profile)))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FileQuery { #[serde(default)] pub r#type: String }
+
+/// GET /api/resume/file/{profile}
+pub async fn file(State(state): State<AppState>, Path(profile): Path<String>, Query(q): Query<FileQuery>) -> ApiResult<Vec<u8>> {
+    let exists = state.ctx.repo.lock().unwrap().get_profile(&profile)
+        .map_err(|e| ApiError::new(contract::error::ErrorCode::EngineFailed, format!("{}", e)))?.is_some();
+    if !exists { return Err(not_found("resume file")); }
+    let ext = if q.r#type == "html" { "html" } else { "pdf" };
+    let name = format!("resume_{}.{}", profile, ext);
+    let path = data::db::reports_dir().join(std::path::Path::new(&name).file_name().unwrap_or_default());
+    std::fs::read(&path).map_err(|_| not_found("resume file"))
+}
+
+/// POST /api/resume/sync
+pub async fn sync(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+    verify(confirm)?;
+    let key = body.get("profile").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let exists = state.ctx.repo.lock().unwrap().get_profile(&key)
+        .map_err(|e| ApiError::new(contract::error::ErrorCode::EngineFailed, format!("{}", e)))?.is_some();
+    if !exists { return Err(not_found("profile")); }
+    let id = state.ctx.tasks.submit(state.ctx.clone(), "resume_sync", &key, body).await
+        .map_err(|e| ApiError::new(contract::error::ErrorCode::EngineFailed, e))?;
+    Ok(Json(json!({"task_id": id})))
+}
+
+/// POST /api/resume/projects/sync
+pub async fn projects_sync(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+    verify(confirm)?;
+    let key = body.get("profile").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let exists = state.ctx.repo.lock().unwrap().get_profile(&key)
+        .map_err(|e| ApiError::new(contract::error::ErrorCode::EngineFailed, format!("{}", e)))?.is_some();
+    if !exists { return Err(not_found("profile")); }
+    let id = state.ctx.tasks.submit(state.ctx.clone(), "projects_sync", &key, body).await
+        .map_err(|e| ApiError::new(contract::error::ErrorCode::EngineFailed, e))?;
+    Ok(Json(json!({"task_id": id})))
+}

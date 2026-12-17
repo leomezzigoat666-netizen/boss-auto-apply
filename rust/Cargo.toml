@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/contract",
+    "crates/data",
+    "crates/engine",
+    "crates/services",
+    "crates/api",
+    "crates/desktop",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["boss-auto-apply"]
+
+[workspace.dependencies]
+contract = { path = "crates/contract" }
+data = { path = "crates/data" }
+engine = { path = "crates/engine" }
+services = { path = "crates/services" }
+api = { path = "crates/api" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+rusqlite = { version = "0.31", features = ["bundled"] }
+tokio-tungstenite = "0.21"
+futures-util = "0.3"
+utoipa = "4"
+axum = "0.7"
+rust-embed = "8"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4"] }
+regex = "1"
+url = "2"
+reqwest = { version = "0.11", default-features = false, features = ["json", "rustls-tls", "blocking"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tao = "0.16"
+wry = "0.24"
+base64 = "0.22"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "z"
+panic = "abort"
