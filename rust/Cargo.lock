@@ -561,6 +561,7 @@ dependencies = [
  "api",
  "contract",
  "data",
+ "image",
  "reqwest",
  "tao",
  "tokio",
@@ -1485,6 +1486,7 @@ dependencies = [
  "byteorder",
  "color_quant",
  "num-traits",
+ "png",
 ]
 
 [[package]]

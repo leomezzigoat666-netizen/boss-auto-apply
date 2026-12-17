@@ -14,7 +14,7 @@ use crate::state::AppState;
         contract::models::ApplyRequest, contract::models::TaskCreated,
         contract::models::BrowserStatus, contract::models::Job, contract::models::JobStats,
     )),
-    info(title = "Boss 自动投递工作站 API", version = "0.1.0")
+    info(title = "Boss 自动投递工作站 API", version = "0.1.0.1")
 )]
 struct ApiDoc;
 

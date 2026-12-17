@@ -23,5 +23,5 @@ pub const GREETING_LIMIT: usize = 150;
 pub const SCHEDULER_INTERVAL_SECS: u64 = 5;
 /// used_greetings 保留最近条数 —— config.USED_GREETINGS_KEEP。
 pub const USED_GREETINGS_KEEP: usize = 500;
-/// 版本（0.1.0.0）—— config.VERSION。
-pub const VERSION: &str = "0.1.0.0";
+/// 版本（0.1.0.1）—— config.VERSION。
+pub const VERSION: &str = "0.1.0.1";
