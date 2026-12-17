@@ -136,7 +136,7 @@ async fn health_docs_and_openapi_paths() {
 
     let (s, v) = call_json(&app, get("/api/health")).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(v, json!({"status": "ok", "version": "0.1.1.0"}));
+    assert_eq!(v, json!({"status": "ok", "version": "0.1.1.1"}));
 
     let (s, b) = call_raw(&app, get("/docs")).await;
     assert_eq!(s, StatusCode::OK);
@@ -450,6 +450,35 @@ async fn resume_preview_file_and_sync_confirm() {
     let (s, v) = call_json(&app, get("/api/resume/file/missing")).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
     assert_eq!(v["code"], "ERR_NOT_FOUND");
+
+    // file 命中：PDF 返回 application/pdf + attachment 文件名；HTML 预览 inline + text/html
+    let reports = data::db::reports_dir();
+    std::fs::create_dir_all(&reports).unwrap();
+    std::fs::write(reports.join("resume_api_res.pdf"), b"%PDF-1.4 test").unwrap();
+    std::fs::write(reports.join("resume_api_res.html"), "<!doctype html><p>简历预览</p>").unwrap();
+
+    let resp = app.clone().oneshot(get("/api/resume/file/api_res")).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers().get("content-type").unwrap(), "application/pdf");
+    assert_eq!(
+        resp.headers().get("content-disposition").unwrap(),
+        "attachment; filename=\"resume_api_res.pdf\"; filename*=UTF-8''resume_api_res.pdf"
+    );
+    assert_eq!(resp.headers().get("x-content-type-options").unwrap(), "nosniff");
+    let body = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    assert_eq!(&body[..], b"%PDF-1.4 test");
+
+    let resp = app.clone().oneshot(get("/api/resume/file/api_res?type=html")).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers().get("content-type").unwrap(), "text/html; charset=utf-8");
+    assert!(resp.headers().get("content-disposition").unwrap().to_str().unwrap().starts_with("inline;"));
+    let body = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    assert!(std::str::from_utf8(&body).unwrap().contains("简历预览"));
+
+    // preview 在 html 存在时返回文件 URL
+    let (s, v) = call_json(&app, get("/api/resume/preview?profile=api_res")).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["preview_url"], "/api/resume/file/api_res?type=html");
 
     // sync / projects/sync 无 confirm → 400 ERR_CONFIRM_REQUIRED
     for path in ["/api/resume/sync", "/api/resume/projects/sync"] {

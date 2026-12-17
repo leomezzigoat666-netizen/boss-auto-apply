@@ -5,6 +5,16 @@ import { TaskProgress } from '../components/TaskProgress'
 
 interface Props { profile: string }
 
+interface DesktopIpc { postMessage: (message: string) => void }
+
+/// 桌面端（wry IPC）直接打开本地 PDF；浏览器模式无 window.ipc 时返回 false 走下载回退。
+function openResumeInDesktop(profile: string): boolean {
+  const ipc = (window as unknown as { ipc?: DesktopIpc }).ipc
+  if (!ipc || typeof ipc.postMessage !== 'function') return false
+  ipc.postMessage(`open_resume_file:${profile}`)
+  return true
+}
+
 export function Resume({ profile }: Props) {
   const [render, setRender] = useState<{ pdf_url: string; bytes: number } | null>(null)
   const [syncOpen, setSyncOpen] = useState<'profile' | 'projects' | null>(null)
@@ -42,7 +52,8 @@ export function Resume({ profile }: Props) {
       {err && <div className="error-text">{err}</div>}
       {render && <div className="panel">
         <p>简历已生成（{render.bytes} 字节）：
-          <a href={`${BASE}/resume/file/${profile}`} target="_blank" rel="noreferrer">打开简历文件</a>
+          <a href={`${BASE}/resume/file/${encodeURIComponent(profile)}`} target="_blank" rel="noreferrer"
+            onClick={(e) => { if (openResumeInDesktop(profile)) e.preventDefault() }}>打开简历文件</a>
         </p>
       </div>}
       <TaskProgress taskId={taskId} />
