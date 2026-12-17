@@ -20,7 +20,29 @@ profiles/*.json
 assets/*
 !assets/.gitkeep
 
+# 工作站 SQLite 数据库（唯一事实来源，含真实数据，绝不提交）
+*.db
+*.db-wal
+*.db-shm
+server/data/workstation.db
+
+# 前端构建产物与依赖
+web/dist/
+node_modules/
+web/node_modules/
+web/package-lock.json
+web/*.tsbuildinfo
+
 # 本机临时文件
 _probe.txt
 .DS_Store
 Thumbs.db
+.codebuddy/
+.devflow/
+
+# graphify: local AST graph, generated — not committed
+graphify-out/
+docs/
+artifacts/
+.agents/
+CODEBUDDY.md
