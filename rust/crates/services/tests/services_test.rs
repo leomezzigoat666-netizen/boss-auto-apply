@@ -710,3 +710,23 @@ async fn browser_confirm_login_persists_timestamp_only() {
         .get_setting("boss_login_confirmed_at", "");
     assert_eq!(stored, ts, "confirm-login 仅持久化确认时间戳");
 }
+
+#[test]
+fn resume_render_html_reads_profile_from_sqlite() {
+    let _g = fresh_env("resume_db");
+    let repo = Repository::open().unwrap();
+    repo.upsert_profile(
+        "p_resume",
+        "简历测试",
+        &json!({
+            "key": "p_resume", "label": "简历测试", "direction": "后端实习",
+            "name": "张三", "headline": "测试标题", "queries": ["测试"], "cities": ["深圳"]
+        }),
+    )
+    .unwrap();
+    let ctx = Arc::new(AppContext::new(repo));
+    // 没有磁盘 profiles/p_resume.json 也应能渲染（SQLite 单一数据源）
+    let html = services::resume::render_html(&ctx, "p_resume").expect("应能从数据库读取岗位族");
+    assert!(html.contains("张三"));
+    assert!(services::resume::render_html(&ctx, "missing").is_err());
+}

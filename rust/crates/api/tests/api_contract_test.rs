@@ -136,7 +136,7 @@ async fn health_docs_and_openapi_paths() {
 
     let (s, v) = call_json(&app, get("/api/health")).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(v, json!({"status": "ok", "version": "0.1.0.1"}));
+    assert_eq!(v, json!({"status": "ok", "version": "0.1.1.0"}));
 
     let (s, b) = call_raw(&app, get("/docs")).await;
     assert_eq!(s, StatusCode::OK);

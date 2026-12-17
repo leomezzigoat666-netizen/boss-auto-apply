@@ -31,7 +31,7 @@ export function Resume({ profile }: Props) {
     <div className="page">
       <h2>简历管理</h2>
       <div className="toolbar">
-        <button className="btn btn-primary" onClick={doRender}>生成 PDF</button>
+        <button className="btn btn-primary" onClick={doRender}>生成简历</button>
         <button className="btn" onClick={async () => {
           try { const p = await api.previewResume(profile); if (p.preview_url) window.open(BASE + p.preview_url.replace('/api', '')) }
           catch (e) { setErr(String(e)) }
@@ -41,8 +41,8 @@ export function Resume({ profile }: Props) {
       </div>
       {err && <div className="error-text">{err}</div>}
       {render && <div className="panel">
-        <p>PDF 已生成（{render.bytes} 字节）：
-          <a href={`${BASE}/resume/file/${profile}`} target="_blank" rel="noreferrer">打开 PDF</a>
+        <p>简历已生成（{render.bytes} 字节）：
+          <a href={`${BASE}/resume/file/${profile}`} target="_blank" rel="noreferrer">打开简历文件</a>
         </p>
       </div>}
       <TaskProgress taskId={taskId} />

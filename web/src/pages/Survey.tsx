@@ -50,7 +50,7 @@ export function Survey({ profile }: Props) {
 
   return (
     <div className="page">
-      <h2>JD 调研</h2>
+      <h2>岗位调研</h2>
       <div className="toolbar">
         <label>样本数 <input type="number" min={1} value={limit} onChange={(e) => setLimit(Number(e.target.value))} /></label>
         <button className="btn btn-primary" onClick={run}>触发调研</button>

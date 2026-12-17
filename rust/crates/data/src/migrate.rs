@@ -1,4 +1,5 @@
-//! 一次性迁移：reports/*.json 与 profiles/*.json 导入 SQLite（幂等，可重复执行）。
+//! 一次性迁移：reports/*.json 导入 SQLite（幂等，可重复执行）；
+//! 岗位族以 SQLite 为唯一数据源，不再从 profiles/*.json 导入或覆盖。
 //! 对齐 server/data/migrate.py；靠去重键与唯一约束保证不重复。
 use crate::{db, repository::Repository};
 use serde_json::{json, Value as Json};
@@ -8,24 +9,6 @@ use std::path::Path;
 fn load_json(path: &Path) -> Option<Json> {
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
-}
-
-pub fn migrate_profiles(repo: &Repository) -> usize {
-    let mut n = 0;
-    let dir = db::profiles_dir();
-    let Ok(entries) = std::fs::read_dir(dir) else { return 0; };
-    for e in entries.flatten() {
-        let path = e.path();
-        if path.extension().and_then(|x| x.to_str()) != Some("json") { continue; }
-        let Some(data) = load_json(&path) else { continue; };
-        if !data.is_object() { continue; }
-        let obj = data.as_object().unwrap();
-        let key = obj.get("key").and_then(|v| v.as_str()).map(str::to_string)
-            .unwrap_or_else(|| path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string());
-        let label = obj.get("label").and_then(|v| v.as_str()).unwrap_or("");
-        if repo.upsert_profile(&key, label, &data).is_ok() { n += 1; }
-    }
-    n
 }
 
 pub fn migrate_pools(repo: &Repository) -> usize {
@@ -84,7 +67,6 @@ pub fn migrate_greetings(repo: &Repository) -> usize {
 /// 全量迁移入口（幂等）。返回各项计数。
 pub fn migrate_all(repo: &Repository) -> Json {
     json!({
-        "profiles": migrate_profiles(repo),
         "pools": migrate_pools(repo),
         "records": migrate_records(repo),
         "greetings": migrate_greetings(repo),

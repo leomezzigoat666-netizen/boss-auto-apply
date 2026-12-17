@@ -15,13 +15,13 @@ type PageKey = 'dashboard' | 'profiles' | 'jobs' | 'apply' | 'login' | 'logs' | 
 
 const NAV: { key: PageKey; label: string }[] = [
   { key: 'dashboard', label: '概览' },
-  { key: 'profiles', label: 'Profile' },
+  { key: 'profiles', label: '岗位族' },
   { key: 'jobs', label: '岗位池' },
   { key: 'apply', label: '投递控制' },
   { key: 'login', label: '登录授权' },
   { key: 'logs', label: '任务日志' },
   { key: 'resume', label: '简历' },
-  { key: 'survey', label: 'JD 调研' },
+  { key: 'survey', label: '岗位调研' },
 ]
 
 export default function App() {
@@ -37,7 +37,9 @@ export default function App() {
   const loadProfiles = useCallback(() => {
     api.listProfiles().then((rows) => {
       setProfiles(rows)
-      setProfile((p) => p || (rows.find((r) => r.is_current)?.key || rows[0]?.key || ''))
+      setProfile((p) => (p && rows.some((r) => r.key === p)
+        ? p
+        : (rows.find((r) => r.is_current)?.key || rows[0]?.key || '')))
     }).catch(() => {})
   }, [])
   useEffect(() => { loadProfiles() }, [loadProfiles])
@@ -67,7 +69,7 @@ export default function App() {
       </header>
       <main className="content">
         {page === 'dashboard' && <Dashboard profile={profile} />}
-        {page === 'profiles' && <Profiles onActivate={onActivate} />}
+        {page === 'profiles' && <Profiles onActivate={onActivate} onChanged={loadProfiles} />}
         {page === 'jobs' && <Jobs profile={profile} />}
         {page === 'apply' && <ApplyControl profile={profile} />}
         {page === 'login' && <LoginAuth />}

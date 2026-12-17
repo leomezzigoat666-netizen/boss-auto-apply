@@ -75,7 +75,7 @@ export function LoginAuth() {
     <div className="page">
       <h2>登录授权</h2>
       <div className="warning">
-        登录态仅保存在本机数据目录的独立浏览器 profile（_chrome_prof）中，不经过 API、不入库、不上传。
+        登录态仅保存在本机数据目录的独立浏览器目录（_chrome_prof）中，不经过接口、不入库、不上传。
       </div>
       <div className="panel">
         <div className="cards">

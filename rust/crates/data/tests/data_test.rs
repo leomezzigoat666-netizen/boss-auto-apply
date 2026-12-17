@@ -135,7 +135,7 @@ fn write_record_with_job_status_rolls_back_on_error() {
 }
 
 #[test]
-fn migrate_all_is_idempotent_for_pools_profiles_greetings() {
+fn migrate_all_is_idempotent_and_does_not_import_disk_profiles() {
     let (_g, _dir) = fresh_root("migrate");
     let reports = data::db::reports_dir();
     std::fs::create_dir_all(&reports).unwrap();
@@ -156,15 +156,22 @@ fn migrate_all_is_idempotent_for_pools_profiles_greetings() {
         json!(["话术一", "话术二", "话术一"]).to_string(),
     )
     .unwrap();
+
+    // SQLite 中的岗位族是唯一数据源；磁盘 profiles/*.json 不应导入或覆盖
     let profiles = data::db::profiles_dir();
     std::fs::create_dir_all(&profiles).unwrap();
     std::fs::write(
         profiles.join("p1.json"),
-        json!({"key": "p1", "label": "画像一"}).to_string(),
+        json!({"key": "p1", "label": "磁盘旧配置"}).to_string(),
     )
     .unwrap();
-
     let repo = Repository::open().unwrap();
+    repo.upsert_profile(
+        "p1",
+        "数据库配置",
+        &json!({"key": "p1", "label": "数据库配置", "queries": ["测试"]}),
+    )
+    .unwrap();
 
     // 第一次迁移
     let _c1 = data::migrate_all(&repo);
@@ -182,9 +189,9 @@ fn migrate_all_is_idempotent_for_pools_profiles_greetings() {
     assert_eq!(greetings1, 2);
     assert_eq!(greetings2, greetings1, "重复迁移不应新增话术行");
 
-    // profile 迁移 + 重复不重复
+    // 磁盘 JSON 不导入、不覆盖数据库中的岗位族
     let p = repo.get_profile("p1").unwrap().unwrap();
-    assert_eq!(p.get("label").and_then(|v| v.as_str()), Some("画像一"));
+    assert_eq!(p.get("label").and_then(|v| v.as_str()), Some("数据库配置"));
     let prof_count = repo.list_profiles().unwrap().as_array().unwrap().len();
     assert_eq!(prof_count, 1);
 }

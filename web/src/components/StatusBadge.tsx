@@ -13,6 +13,10 @@ const MAP: Record<string, { text: string; cls: string }> = {
   cancelled: { text: '已取消', cls: 'badge-dropped' },
 }
 
+export function statusLabel(status: string): string {
+  return MAP[status]?.text || status
+}
+
 export function StatusBadge({ status }: Props) {
   const m = MAP[status] || { text: status, cls: 'badge-pending' }
   return <span className={`badge ${m.cls}`}>{m.text}</span>

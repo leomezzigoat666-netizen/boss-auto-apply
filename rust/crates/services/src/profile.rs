@@ -1,5 +1,5 @@
-//! Profile 服务：校验 key/queries/城市码，CRUD 经 repo 落库，activate 唯一 current。
-//! 保留 D-04：简历/同步读磁盘 profile JSON 的原行为不变。
+//! 岗位族服务：校验 key/queries/城市码，CRUD 经 repo 落库，activate 唯一 current。
+//! SQLite 为岗位族唯一数据源；界面与简历/同步统一读写数据库，不再依赖磁盘 JSON。
 use crate::AppContext;
 use contract::error::{not_found, validation, ApiError};
 use engine::filter::code_for_city;

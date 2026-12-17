@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AutoToBoss 0.1.1.0 使用教程</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --text: #1b2430;
+    --muted: #5d6b7c;
+    --line: #e3e8ef;
+    --brand: #2f6df6;
+    --brand-dark: #1d4fc4;
+    --brand-soft: #eaf1ff;
+    --warn: #b45309;
+    --warn-bg: #fff7e6;
+    --warn-line: #f5d9a8;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+    --danger-line: #f5c2c2;
+    --ok: #0f7a4d;
+    --ok-bg: #ecfdf3;
+    --ok-line: #b7ebd0;
+    --code-bg: #101826;
+    --code-text: #e6edf7;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px rgba(16, 24, 40, .05);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--text);
+    background: var(--bg);
+    font: 15px/1.75 "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  code, kbd, pre { font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace; }
+
+  /* ---- Hero ---- */
+  .hero {
+    background: linear-gradient(135deg, #12213f 0%, #1d3f8f 55%, #2f6df6 100%);
+    color: #fff;
+    padding: 44px 24px 40px;
+  }
+  .hero-inner { max-width: 1180px; margin: 0 auto; }
+  .hero .eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #b9d2ff;
+    border: 1px solid rgba(255,255,255,.28);
+    border-radius: 999px;
+    padding: 2px 12px;
+    margin-bottom: 14px;
+  }
+  .hero h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.25; letter-spacing: .5px; }
+  .hero h1 .ver {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 600;
+    vertical-align: middle;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-left: 8px;
+  }
+  .hero p { margin: 0; max-width: 820px; color: #dbe7ff; font-size: 15px; }
+  .hero .chips { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .hero .chip {
+    font-size: 12.5px;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px;
+    padding: 3px 12px;
+    color: #eaf1ff;
+  }
+
+  /* ---- Layout ---- */
+  .wrap {
+    max-width: 1180px;
+    margin: 28px auto 56px;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .toc {
+    position: sticky;
+    top: 18px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px 14px 10px;
+  }
+  .toc h3 { margin: 2px 6px 8px; font-size: 12px; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+  .toc a {
+    display: block;
+    padding: 6px 10px;
+    margin: 2px 0;
+    color: #34415a;
+    text-decoration: none;
+    font-size: 13.5px;
+    border-radius: 8px;
+    border-left: 3px solid transparent;
+  }
+  .toc a:hover { background: var(--brand-soft); color: var(--brand-dark); border-left-color: var(--brand); }
+
+  main { min-width: 0; }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 22px 24px 24px;
+    margin-bottom: 22px;
+    scroll-margin-top: 16px;
+  }
+  section h2 {
+    margin: 0 0 14px;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .num {
+    display: inline-flex;
+    width: 28px; height: 28px;
+    align-items: center; justify-content: center;
+    border-radius: 8px;
+    background: var(--brand);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    flex: none;
+  }
+  section h3 { margin: 20px 0 8px; font-size: 16px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0 8px; padding-left: 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--brand-dark); }
+
+  code {
+    background: #eef2f8;
+    border: 1px solid #e2e8f2;
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 13px;
+    color: #21304a;
+    word-break: break-word;
+  }
+  pre {
+    position: relative;
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.65;
+    margin: 10px 0;
+    border: 1px solid #1f2d44;
+  }
+  pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; }
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    font-size: 12px;
+    color: #cfe0ff;
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 6px;
+    padding: 2px 8px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,.2); }
+
+  /* ---- UI mock ---- */
+  .ui-mock {
+    border: 1px solid #c9d6ea;
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 12px 0 16px;
+    box-shadow: 0 4px 18px rgba(20, 45, 90, .08);
+  }
+  .ui-mock .bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    background: #23458d;
+    color: #fff;
+    font-size: 12.5px;
+  }
+  .ui-mock .brand { font-weight: 700; color: #fff; margin-right: 6px; }
+  .ui-mock .tab {
+    padding: 2px 9px;
+    border-radius: 6px;
+    color: #dce8ff;
+    background: rgba(255,255,255,.10);
+  }
+  .ui-mock .tab.on { background: #fff; color: #1d4fc4; font-weight: 600; }
+  .ui-mock .spacer { flex: 1; }
+  .ui-mock .sel {
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 6px;
+    padding: 1px 8px;
+    color: #eaf1ff;
+    font-size: 12px;
+  }
+  .ui-mock .body {
+    padding: 12px 14px;
+    background: #fff;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .ui-mock .body b { color: #1b2c47; }
+
+  /* ---- Callouts ---- */
+  .callout {
+    display: flex;
+    gap: 10px;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin: 12px 0;
+    font-size: 14px;
+    border: 1px solid var(--line);
+    background: #f8fafd;
+  }
+  .callout .ico { flex: none; font-weight: 700; }
+  .callout.tip { background: var(--ok-bg); border-color: var(--ok-line); color: #0d5c3a; }
+  .callout.warn { background: var(--warn-bg); border-color: var(--warn-line); color: #7a4a05; }
+  .callout.danger { background: var(--danger-bg); border-color: var(--danger-line); color: #8f1d1d; }
+
+  /* ---- Tables ---- */
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f5fb; font-weight: 600; color: #2a3a55; white-space: nowrap; }
+  tbody tr:nth-child(even) { background: #fafcff; }
+  td code { font-size: 12.5px; }
+
+  /* ---- Steps ---- */
+  .steps { list-style: none; padding-left: 0; counter-reset: step; margin: 12px 0; }
+  .steps > li {
+    position: relative;
+    padding: 2px 0 2px 38px;
+    margin: 12px 0;
+  }
+  .steps > li::before {
+    counter-increment: step;
+    content: counter(step);
+    position: absolute;
+    left: 0; top: 1px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid #c9dcff;
+  }
+  .steps strong { color: #16243a; }
+
+  /* ---- Cards / grid ---- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 12px 0; }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fff;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 14px; color: #1a2a44; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .pill {
+    display: inline-block;
+    font-size: 12px;
+    border-radius: 999px;
+    padding: 1px 9px;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    margin-right: 4px;
+  }
+
+  .flow {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: 12px 0; padding: 12px 14px;
+    background: #f8fbff; border: 1px dashed #c9dcff; border-radius: 10px;
+    font-size: 13.5px;
+  }
+  .flow .node {
+    background: #fff; border: 1px solid #c9dcff; border-radius: 999px;
+    padding: 3px 11px; color: #23406f;
+  }
+  .flow .arrow { color: #7ba1e8; font-weight: 700; }
+
+  footer {
+    text-align: center;
+    color: #8a97a8;
+    font-size: 12.5px;
+    padding: 0 24px 36px;
+  }
+  footer code { font-size: 12px; }
+
+  @media (max-width: 880px) {
+    .wrap { grid-template-columns: 1fr; padding: 0 14px; }
+    .toc { position: static; }
+    .toc a { display: inline-block; margin-right: 4px; border-left: 0; }
+    .hero h1 { font-size: 26px; }
+    section { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="eyebrow">User Guide</span>
+    <h1>AutoToBoss 使用教程<span class="ver">0.1.1.0</span></h1>
+    <p>本地运行的 Boss 直聘自动投递工作站：在桌面窗口中完成岗位族配置、岗位收集、投递控制、简历管理与岗位调研。全部数据留在本机，登录态保存在本机独立的浏览器目录中，不上传、不进入接口响应。</p>
+    <div class="chips">
+      <span class="chip">Windows 10/11 x64</span>
+      <span class="chip">桌面窗口应用</span>
+      <span class="chip">本地数据存储</span>
+      <span class="chip">默认仅预览</span>
+      <span class="chip">仅本机可访问</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc" aria-label="目录">
+    <h3>目录</h3>
+    <a href="#s1">1. 软件界面总览</a>
+    <a href="#s2">2. 启动与运行</a>
+    <a href="#s3">3. 配置岗位族</a>
+    <a href="#s4">4. 页面操作指南</a>
+    <a href="#s5">5. 标准使用流程</a>
+    <a href="#s6">6. 红线与安全</a>
+    <a href="#s7">7. 常见问题 FAQ</a>
+  </nav>
+
+  <main>
+
+    <!-- 1 -->
+    <section id="s1">
+      <h2><span class="num">1</span>软件界面总览</h2>
+      <p>双击 <code>AutoToBoss.exe</code> 会打开一个无地址栏的原生窗口。窗口顶部是固定导航栏，下面是当前页面内容：</p>
+      <div class="ui-mock" aria-label="界面示意图">
+        <div class="bar">
+          <span class="brand">AutoToBoss 0.1.1.0</span>
+          <span class="tab on">概览</span>
+          <span class="tab">岗位族</span>
+          <span class="tab">岗位池</span>
+          <span class="tab">投递控制</span>
+          <span class="tab">登录授权</span>
+          <span class="tab">任务日志</span>
+          <span class="tab">简历</span>
+          <span class="tab">岗位调研</span>
+          <span class="spacer"></span>
+          <span class="sel">当前岗位族：my ▾</span>
+        </div>
+        <div class="body">
+          <b>页面内容区</b>：显示上方选中的页面；右上角下拉框用于切换当前岗位族；窗口右上角 X 关闭即退出。
+        </div>
+      </div>
+      <p>界面分为两层：</p>
+      <ul>
+        <li><strong>顶部导航栏</strong>：品牌与版本号、8 个页面按钮、当前岗位族下拉选择器。</li>
+        <li><strong>页面内容区</strong>：8 个功能页面（概览 / 岗位族 / 岗位池 / 投递控制 / 登录授权 / 任务日志 / 简历 / 岗位调研）。</li>
+      </ul>
+      <div class="callout tip"><span class="ico">i</span><div>本教程适用于 <strong>AutoToBoss 0.1.1.0</strong>。</div></div>
+    </section>
+
+    <!-- 2 -->
+    <section id="s2">
+      <h2><span class="num">2</span>启动与运行</h2>
+
+      <h3>2.1 运行环境</h3>
+      <table>
+        <thead><tr><th>项</th><th>要求</th></tr></thead>
+        <tbody>
+          <tr><td>操作系统</td><td>Windows 10 / 11 x64</td></tr>
+          <tr><td>桌面窗口</td><td>WebView2 Runtime（Win10/11 通常已自带；缺失时会降级为系统 Chrome / Edge 的 <code>--app</code> 窗口或默认浏览器）</td></tr>
+          <tr><td>自动化浏览器</td><td>本机安装 Chrome 或 Edge（「登录授权」与投递等操作需要 9222 调试端口）</td></tr>
+          <tr><td>首次运行提示</td><td>程序未做数字签名，Windows SmartScreen 可能提示，选择「更多信息 → 仍要运行」</td></tr>
+        </tbody>
+      </table>
+
+      <h3>2.2 启动与退出</h3>
+      <ul>
+        <li>双击 <code>AutoToBoss.exe</code>，会打开原生窗口并加载界面；重复双击会复用已启动的本地服务（单实例）。</li>
+        <li>点窗口右上角 <strong>X</strong> 即退出程序（同时释放 8765 端口）。</li>
+        <li>程序没有控制台黑框；运行日志写入数据目录的 <code>desktop.log</code>。</li>
+      </ul>
+      <div class="callout warn"><span class="ico">!</span><div>如果本机开启了系统代理（例如 <code>127.0.0.1:7890</code>），访问 <code>127.0.0.1</code> 的本地请求可能被代理拦截，导致状态检测或任务失败。请把 <code>127.0.0.1</code>、<code>localhost</code> 加入代理绕过列表，或在启动前设置环境变量：<code>NO_PROXY=127.0.0.1,localhost</code>。</div></div>
+
+      <h3>2.3 数据目录</h3>
+      <p>默认数据根目录：<code>%LOCALAPPDATA%\BossWorkstation</code>（可用环境变量 <code>BOSS_DATA_DIR</code> 覆盖）。</p>
+      <table>
+        <thead><tr><th>路径</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td><code>data\workstation.db</code></td><td>本机数据库（岗位族配置、岗位池、投递记录、任务、调研、设置）</td></tr>
+          <tr><td><code>reports\</code></td><td>任务日志、生成的简历文件、调研结果</td></tr>
+          <tr><td><code>_chrome_prof\</code></td><td>登录态浏览器目录（含 Boss 登录 Cookie，<strong>等同账号凭证，切勿分享/上传</strong>）</td></tr>
+          <tr><td><code>desktop.log</code></td><td>桌面程序运行日志（排查启动问题用）</td></tr>
+        </tbody>
+      </table>
+      <div class="callout tip"><span class="ico">i</span><div>重装或升级时保留数据目录即可保留已有数据库与岗位族配置；也可用 <code>BOSS_DATA_DIR</code> 指向自定义目录。</div></div>
+    </section>
+
+    <!-- 3 -->
+    <section id="s3">
+      <h2><span class="num">3</span>配置岗位族</h2>
+      <p><strong>岗位族</strong> 是一份求职方向配置，决定搜索什么岗位、用哪些筛选词和话术、以及简历内容。所有岗位族都保存在本机数据库中，直接在界面里创建和修改。</p>
+
+      <h3>3.1 新建岗位族</h3>
+      <ol>
+        <li>点击顶部导航「岗位族」→ 点右上角「新建岗位族」。</li>
+        <li>填写「基本设置」：标识（字母/数字/下划线，保存后不可修改）、名称、求职方向、搜索关键词（每行一个，必填）、搜索城市（可多选）。</li>
+        <li>按需填写「筛选与话术」：标题包含词、标题排除词、话术关注词、话术短句（关键词 → 对应短句）。</li>
+        <li>按需填写「简历」相关字段：姓名、照片路径、标题行、联系方式、教育经历、个人优势、技能、项目经历、排版与写作风格。</li>
+        <li>点击「保存」。新岗位族会出现在列表中，并在顶部右上角的「岗位族」下拉框中出现；点列表里的「切换」把它设为当前岗位族。</li>
+      </ol>
+
+      <h3>3.2 界面字段说明</h3>
+      <table>
+        <thead><tr><th>表单项</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>标识</td><td>岗位族唯一标识（字母/数字/下划线），创建后不可修改；建议用简短英文或拼音，例如 <code>my</code></td></tr>
+          <tr><td>名称</td><td>列表与顶部下拉框显示的名字</td></tr>
+          <tr><td>求职方向</td><td>用于简历标题处展示，例如「AI 应用开发（实习）」</td></tr>
+          <tr><td>搜索关键词</td><td>收集岗位时用于搜索的关键词，每行一个，<strong>至少填一个</strong></td></tr>
+          <tr><td>搜索城市</td><td>可多选，仅支持：深圳、广州、东莞、珠海、惠州</td></tr>
+          <tr><td>标题包含词 / 排除词</td><td>按岗位标题过滤岗位；每行或逗号分隔</td></tr>
+          <tr><td>话术关注词</td><td>生成打招呼话术时优先关注的技能词；每行或逗号分隔</td></tr>
+          <tr><td>话术短句</td><td>左侧填关键词、右侧填该关键词对应的话术短句（长度不超过 150 字），生成话术时按岗位描述命中情况选用</td></tr>
+          <tr><td>姓名 / 标题行 / 联系方式</td><td>简历顶部信息；联系方式中可使用 <code>{direction}</code> 自动替换为求职方向</td></tr>
+          <tr><td>照片路径</td><td>可选，本机照片文件路径</td></tr>
+          <tr><td>教育经历</td><td>可添加多段：学校、专业、学历、时间、主修课程/补充、证书</td></tr>
+          <tr><td>个人优势 / 技能</td><td>简历正文；技能每行一条</td></tr>
+          <tr><td>项目经历</td><td>可添加多个：项目名称、担任角色、地点、链接、开始/结束时间、项目描述、项目成果（每行一条）</td></tr>
+          <tr><td>排版与写作风格</td><td>可选：项目描述/成果写法要求、整体语气、简历字号、行高</td></tr>
+        </tbody>
+      </table>
+      <div class="callout tip"><span class="ico">i</span><div>保存后立即生效：搜索、投递、简历与调研都读取同一个本机数据库；重启软件也不会丢失或回退。</div></div>
+      <div class="callout warn"><span class="ico">!</span><div>真实个人信息（姓名、联系电话、照片等）只保存在本机数据库中；请不要把含真实信息的数据库或简历文件上传、分享。</div></div>
+    </section>
+
+    <!-- 4 -->
+    <section id="s4">
+      <h2><span class="num">4</span>页面操作指南</h2>
+
+      <h3>4.1 概览</h3>
+      <p>打开软件时的首页。显示服务健康状态、版本号、当前岗位族与数据概览，用于快速确认运行是否正常。</p>
+
+      <h3>4.2 岗位族管理</h3>
+      <ul>
+        <li>列表列：标识、名称、当前（✅）、操作（切换 / 编辑 / 删除）。</li>
+        <li>点「新建岗位族」打开完整表单（按第 3 节填写）；点「编辑」会带出当前配置，可修改搜索词、话术、简历等全部字段并保存。</li>
+        <li>点「切换」把该岗位族设为当前；顶部右侧下拉框也会同步。</li>
+      </ul>
+
+      <h3>4.3 岗位池</h3>
+      <ul>
+        <li>顶部工具条：状态下拉（全部状态）、搜索页数输入框（建议填 <code>1</code>，Boss 新版的 page 参数已失效）、<code>收集岗位</code>、<code>刷新</code>。</li>
+        <li>点「收集岗位」后会在后台执行，页面下方显示任务进度；完成后自动刷新列表。</li>
+        <li>列表列：岗位、公司、城市、状态（pending / done / failed / dropped）、结果。</li>
+        <li>搜索间隔约 0.5 秒，请遵守节流。</li>
+      </ul>
+
+      <h3>4.4 投递控制</h3>
+      <ul>
+        <li>「上限」：本轮最多处理的岗位数；「仅预览」复选框默认勾选（预览，不操作真机）。</li>
+        <li>勾选「仅预览」时按钮文字为「预览投递」：只返回将要投递的岗位和生成的话术，<strong>不会</strong>操作真实账号。</li>
+        <li>取消勾选「仅预览」后按钮变为「真实投递」，点击会弹出「真实投递二次确认」对话框，确认后才会真实操作。</li>
+        <li>真实投递会向 Boss 账号发送消息，每条间隔约 0.8 秒；连续失败 4 次会自动中止本轮。</li>
+      </ul>
+
+      <h3>4.5 登录授权</h3>
+      <p>页面显示三张状态卡：调试端口 9222、浏览器、Boss 登录状态。操作步骤：</p>
+      <ol>
+        <li>点击「授权启动调试浏览器」（启动本机 Chrome / Edge 并打开 Boss 直聘，使用独立 <code>_chrome_prof</code>）。</li>
+        <li>在弹出的浏览器窗口里扫码或使用账号登录 Boss 直聘。</li>
+        <li>回到工作台点「我已完成登录」，再点「刷新状态」确认状态变为「已登录」。</li>
+      </ol>
+      <table>
+        <thead><tr><th>状态文案</th><th>含义</th></tr></thead>
+        <tbody>
+          <tr><td>已登录</td><td>检测到已登录 Boss</td></tr>
+          <tr><td>未登录</td><td>检测到需要登录</td></tr>
+          <tr><td>未知（请在已打开窗口中确认）</td><td>首页无法由 URL/标题判断，以浏览器窗口实际为准</td></tr>
+          <tr><td>尚未打开 Boss 页面</td><td>调试浏览器里没有 Boss 页面</td></tr>
+          <tr><td>调试浏览器未启动</td><td>还没有启动 9222 调试浏览器</td></tr>
+        </tbody>
+      </table>
+      <p>登录态只保存在本机 <code>_chrome_prof</code>，关闭浏览器不会清除，下次自动复用。</p>
+
+      <h3>4.6 任务日志</h3>
+      <p>查看收集、投递、调研、简历同步等长任务的进度、结果与报错信息；任务状态为 queued / running / succeeded / failed / cancelled。</p>
+
+      <h3>4.7 简历</h3>
+      <ul>
+        <li><code>生成简历</code>：用当前岗位族的简历字段生成简历文件（需要先启动调试浏览器，但不需要 Boss 登录）。</li>
+        <li><code>预览</code>：在窗口内查看生成的简历。</li>
+        <li><code>在线同步</code>、<code>项目编辑同步</code>：会修改你的 Boss 在线简历，点击后有二次确认，请先确认岗位族中的简历内容正确。</li>
+      </ul>
+
+      <h3>4.8 岗位调研</h3>
+      <ul>
+        <li>设置「样本数」→ 点「触发调研」→ 完成后点「查看命中率」。</li>
+        <li>调研需要调试浏览器可用且已登录 Boss。</li>
+      </ul>
+
+      <div class="callout tip"><span class="ico">i</span><div>定时任务调度目前没有独立页面，仅提供本地接口；且定时投递固定为预览模式。</div></div>
+    </section>
+
+    <!-- 5 -->
+    <section id="s5">
+      <h2><span class="num">5</span>标准使用流程</h2>
+      <div class="flow">
+        <span class="node">新建岗位族</span><span class="arrow">→</span>
+        <span class="node">登录授权</span><span class="arrow">→</span>
+        <span class="node">收集岗位</span><span class="arrow">→</span>
+        <span class="node">仅预览</span><span class="arrow">→</span>
+        <span class="node">真实投递（确认）</span><span class="arrow">→</span>
+        <span class="node">简历 / 调研</span>
+      </div>
+
+      <ol class="steps">
+        <li><strong>新建岗位族并切换</strong><br />进入「岗位族」页 → 点「新建岗位族」→ 填好标识、搜索关键词、城市等信息并保存 → 在列表点「切换」把它设为当前（顶部下拉框同步）。</li>
+        <li><strong>登录 Boss</strong><br />进入「登录授权」页 → 启动调试浏览器（9222 端口）→ 在弹出的 Chrome/Edge 窗口扫码或账号登录 Boss 直聘 → 回到工作台点「我已完成登录」→「刷新状态」看到「已登录」。</li>
+        <li><strong>收集岗位</strong><br />进入「岗位池」页 → 确认顶部已选岗位族 → 设置「搜索页数」（建议填 <code>1</code>）→ 点「收集岗位」。任务在后台执行，完成后列表自动刷新。</li>
+        <li><strong>先用仅预览查看投递</strong><br />进入「投递控制」页，保持 <strong>「仅预览」勾选</strong>，设置上限后点「预览投递」——只返回将要投递的岗位和生成的话术，不会操作真实账号。建议首次务必先跑这一步。</li>
+        <li><strong>真实投递（谨慎）</strong><br />确认预览结果正常后，取消勾选「仅预览」→ 点「真实投递」→ 在二次确认框中点「确认真实投递」。真实投递会向 Boss 账号发送消息，连续失败 4 次自动中止。</li>
+        <li><strong>简历管理</strong><br />「简历」页可生成简历、预览、在线同步与项目编辑同步；后两者有二次确认，会修改你的 Boss 在线简历。</li>
+        <li><strong>岗位调研</strong><br />「岗位调研」页设置样本数 →「触发调研」→ 完成后「查看命中率」。</li>
+      </ol>
+
+      <div class="callout danger"><span class="ico">!</span><div><strong>重要：</strong>当前版本尚未完成真机实投验证。请务必先用「仅预览」与只读操作确认页面选择器、话术与结果符合预期，再进行真实投递或在线简历修改。任何真实副作用操作都由你自行决定并承担账号风险。</div></div>
+    </section>
+
+    <!-- 6 -->
+    <section id="s6">
+      <h2><span class="num">6</span>红线与安全</h2>
+      <div class="grid">
+        <div class="card"><h4>默认仅预览</h4><p>投递控制默认勾选「仅预览」；真实投递/在线简历同步必须二次确认。</p></div>
+        <div class="card"><h4>节流保护</h4><p>搜索间隔 0.5s、投递间隔 0.8s、连续 4 次失败自动中止，不要试图绕过。</p></div>
+        <div class="card"><h4>登录态边界</h4><p>Cookie 只存在本机 <code>_chrome_prof</code>，界面与接口不读取、不返回、不上传。</p></div>
+        <div class="card"><h4>个人信息</h4><p>真实姓名/联系方式/照片只保存在你的本机岗位族数据中，不会上传。</p></div>
+        <div class="card"><h4>仅本机服务</h4><p>服务只绑定 <code>127.0.0.1:8765</code>，无公网监听配置。</p></div>
+        <div class="card"><h4>去重规则</h4><p>岗位唯一键 = 公司名 + 去空白后的岗位标题（不是 URL）。</p></div>
+      </div>
+      <div class="callout warn"><span class="ico">!</span><div>不要分享或上传 <code>_chrome_prof\</code> 目录、<code>data\workstation.db</code>、含真实个人信息的岗位族数据与生成的简历文件。</div></div>
+    </section>
+
+    <!-- 7 -->
+    <section id="s7">
+      <h2><span class="num">7</span>常见问题 FAQ</h2>
+
+      <h3>Q1. 双击后窗口黑屏 / 弹出下载？</h3>
+      <p>正常情况下窗口会直接显示界面。若出现黑屏并弹出下载提示，说明不是当前版本，请替换为最新的 <code>AutoToBoss.exe</code> 后重新打开；若仍出现，查看数据目录 <code>desktop.log</code>。</p>
+
+      <h3>Q2. 启动时出现黑色命令行窗口？</h3>
+      <p>正常启动只会显示 <code>AutoToBoss</code> 主窗口。若出现命令行窗口，请关闭它并确认使用的是最新 <code>AutoToBoss.exe</code>。</p>
+
+      <h3>Q3. 点 X 关不掉软件？</h3>
+      <p>正常版本关闭窗口就会退出进程并释放端口。如仍有残留进程，可在任务管理器结束 <code>AutoToBoss.exe</code>。</p>
+
+      <h3>Q4. 界面请求失败 / 登录状态一直检测不到？</h3>
+      <p>优先检查系统代理：给 <code>127.0.0.1</code>、<code>localhost</code> 设置绕过，或先设置 <code>NO_PROXY=127.0.0.1,localhost</code> 再启动。</p>
+
+      <h3>Q5. 保存岗位族时提示「请填写标识」「请至少填写一个搜索关键词」或「请至少选择一个城市」？</h3>
+      <p>岗位族必须填写标识、至少一个搜索关键词，并至少选择一个支持的城市（深圳/广州/东莞/珠海/惠州）；补齐后重新点「保存」即可。</p>
+
+      <h3>Q6. 登录授权显示「未知（unknown）」？</h3>
+      <p>首页可能无法从 URL/标题判断登录态，这是正常现象：在打开的浏览器里完成登录后，回工作台点「我已完成登录」并「刷新状态」即可。</p>
+
+      <h3>Q7. 数据放在哪里？怎么备份/隔离？</h3>
+      <p>默认 <code>%LOCALAPPDATA%\BossWorkstation</code>；可设置 <code>BOSS_DATA_DIR</code> 指向其他目录（例如做临时隔离测试）。备份 <code>data\workstation.db</code> 与 <code>_chrome_prof\</code> 即可。</p>
+
+      <h3>Q8. 双击 AutoToBoss.exe 没反应或被系统拦截？</h3>
+      <p>若出现 Windows SmartScreen 提示，选择「更多信息 → 仍要运行」；若双击后无窗口，确认文件完整、目录可写，并查看数据目录的 <code>desktop.log</code>。</p>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  本教程随 AutoToBoss 0.1.1.0 生成 · 仅适用于本地使用 · 数据与登录态均保留在本机
+</footer>
+
+<script>
+  document.querySelectorAll('pre').forEach(function (pre) {
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = '复制';
+    btn.addEventListener('click', function () {
+      var text = pre.innerText.replace(/^复制\n?/, '');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = '已复制';
+          setTimeout(function () { btn.textContent = '复制'; }, 1200);
+        });
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = '复制'; }, 1200);
+      }
+    });
+    pre.appendChild(btn);
+  });
+</script>
+</body>
+</html>

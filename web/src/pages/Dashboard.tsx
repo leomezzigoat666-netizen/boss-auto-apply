@@ -29,8 +29,8 @@ export function Dashboard({ profile }: Props) {
         <div className="stat-card"><div className="stat-num">{stats ? `${sendRate}%` : '—'}</div><div className="stat-label">送达占比</div></div>
       </div>
       <div className="panel">
-        <p>服务状态：<strong>{health?.status ?? '未知'}</strong>　版本：{health?.version ?? '—'}</p>
-        <p className="hint">当前岗位族：<strong>{profile || '未选择'}</strong>。数据仅存本机 SQLite，登录态仅 _chrome_prof。</p>
+        <p>服务状态：<strong>{health ? (health.status === 'ok' ? '正常' : '异常') : '未知'}</strong>　版本：{health?.version ?? '—'}</p>
+        <p className="hint">当前岗位族：<strong>{profile || '未选择'}</strong>。数据仅存本机，登录态仅保存在本机浏览器目录。</p>
       </div>
     </div>
   )

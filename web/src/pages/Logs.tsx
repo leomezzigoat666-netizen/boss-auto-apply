@@ -4,6 +4,14 @@ import { StatusBadge } from '../components/StatusBadge'
 import { DataTable, type Column } from '../components/DataTable'
 import type { LogEntry, Task } from '../types'
 
+const TASK_TYPE_LABEL: Record<string, string> = {
+  collect: '收集岗位',
+  drain: '投递',
+  survey: '岗位调研',
+  resume_sync: '在线简历同步',
+  projects_sync: '项目编辑同步',
+}
+
 export function Logs() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [taskId, setTaskId] = useState('')
@@ -22,8 +30,8 @@ export function Logs() {
   }
 
   const cols: Column<Task>[] = [
-    { key: 'id', title: '任务 ID' },
-    { key: 'type', title: '类型' },
+    { key: 'id', title: '任务编号' },
+    { key: 'type', title: '类型', render: (r) => TASK_TYPE_LABEL[r.type] || r.type },
     { key: 'status', title: '状态', render: (r) => <StatusBadge status={r.status} /> },
     { key: 'progress', title: '进度', render: (r) => `${r.progress}/${r.total || '?'}` },
     { key: 'actions', title: '操作', render: (r) => (

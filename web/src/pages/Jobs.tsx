@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { DataTable, type Column } from '../components/DataTable'
-import { StatusBadge } from '../components/StatusBadge'
+import { StatusBadge, statusLabel } from '../components/StatusBadge'
 import { TaskProgress } from '../components/TaskProgress'
 import type { Job, JobStatus, Task } from '../types'
 import { JOB_STATUSES } from '../types'
@@ -45,7 +45,7 @@ export function Jobs({ profile }: Props) {
       <div className="toolbar">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">全部状态</option>
-          {JOB_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {JOB_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </select>
         <input type="number" min={1} value={pages} onChange={(e) => setPages(Number(e.target.value))} title="搜索页数" />
         <button className="btn btn-primary" onClick={collect}>收集岗位</button>

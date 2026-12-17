@@ -29,7 +29,7 @@ fn redline_constants_frozen() {
     assert_eq!(GREETING_LIMIT, 150);
     assert_eq!(SCHEDULER_INTERVAL_SECS, 5);
     assert_eq!(USED_GREETINGS_KEEP, 500);
-    assert_eq!(VERSION, "0.1.0.1");
+    assert_eq!(VERSION, "0.1.1.0");
 }
 
 // ---------------------------------------------------------------------------

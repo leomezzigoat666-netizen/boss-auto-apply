@@ -35,7 +35,7 @@ export function ApplyControl({ profile }: Props) {
         <label>上限 <input type="number" min={1} value={limit} onChange={(e) => setLimit(Number(e.target.value))} /></label>
         <label className="checkbox">
           <input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} />
-          dry-run（预览，不操作真机）
+          仅预览（不操作真机）
         </label>
         <button className={`btn ${dry ? 'btn-primary' : 'btn-danger'}`} onClick={onTrigger}>
           {dry ? '预览投递' : '真实投递'}
