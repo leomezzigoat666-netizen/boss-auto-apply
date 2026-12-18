@@ -127,12 +127,17 @@ python src/recruit_ref.py --keyword 嵌入式 --source job-radar,Xbotics --all-l
 # 只看中小公司：--sme 按公司名排除大厂/知名大企业、研究机构（--all-cities 不限城市）
 python src/recruit_ref.py --profile my --sme --all-cities --days 365 --limit 40
 
-# 只看外企/合资：--foreign 按公司名匹配常见外企；--tech 只保留标题含技术/研发/实习/校招关键词的岗位
-python src/recruit_ref.py --foreign --tech --all-cities --days 180 --limit 80
-python src/recruit_ref.py --profile my --foreign --all-cities --days 365 --limit 30
+# 只看中国境内的外企/合资：--foreign 按公司名匹配常见外企，默认只保留中国大陆岗位，
+# 且只过滤不招本科应届生的岗位（高级/主管/经理/博士/硕士起步/经验年限等），其余全保留
+python src/recruit_ref.py --foreign --all-cities --days 365 --limit 200
+# 外企不限地点（含港澳台/海外）
+python src/recruit_ref.py --foreign --all-cities --days 365 --include-overseas
+
+# 其他筛选也可只做“本科应届”过滤：--bachelor-only 不按行业/职能噪声过滤，保留市场/销售/测试等岗位
+python src/recruit_ref.py --profile my --bachelor-only --all-cities --days 365 --limit 100
 ```
 
-> `--profile` 需要 profile 里配置了 `include` / `exclude` 词表（以及可选的 `cities`）；只有简历渲染字段的 profile 请改用 `--keyword`。profile 还可选填 `prefer`（标题命中加分）与 `avoid`（标题命中降权）用于排序；`--sme` 的结果写入 `reports/recruit_shortlist_sme_<family>.md`，`--foreign` 写入 `reports/recruit_shortlist_foreign[_<family>].md`（`--sme` 与 `--foreign` 互斥）。外企岗位多为英文标题，profile 的中文词表可能漏配，建议直接用 `--foreign --tech` 或补英文关键词。
+> `--profile` 需要 profile 里配置了 `include` / `exclude` 词表（以及可选的 `cities`）；只有简历渲染字段的 profile 请改用 `--keyword`。profile 还可选填 `prefer`（标题命中加分）与 `avoid`（标题命中降权）用于排序；`--sme` 的结果写入 `reports/recruit_shortlist_sme_<family>.md`，`--foreign` 写入 `reports/recruit_shortlist_foreign[_<family>].md`（`--sme` 与 `--foreign` 互斥）。`--foreign` 默认按“中国境内 + 只过滤不招本科应届生的岗位”处理，可用 `--bachelor-only` 对其他筛选套用同一规则，`--all-levels` 关闭级别过滤；`--tech` 仍可用于只看技术/实习/校招标题。
 
 ## 运行产物说明
 

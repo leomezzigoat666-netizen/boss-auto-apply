@@ -8,7 +8,8 @@
   python src/recruit_ref.py --build                           # 只重建索引
   python src/recruit_ref.py --stats                           # 看数据量/日期范围
   python src/recruit_ref.py --profile embedded --days 365     # 按 profile 筛选并写清单
-  python src/recruit_ref.py --foreign --tech --days 180 --all-cities  # 只看近半年外企技术/实习岗
+  python src/recruit_ref.py --foreign --all-cities --days 365   # 中国境内常见外企，只过滤不招本科应届生的岗位
+  python src/recruit_ref.py --foreign --all-cities --days 365 --include-overseas  # 外企不限地点
   python src/recruit_ref.py --keyword 嵌入式,深圳 --limit 20   # 关键词搜索
 """
 from __future__ import annotations
@@ -29,12 +30,20 @@ REPORTS_DIR = os.path.join(ROOT, "reports")
 
 # 默认过滤掉明显不匹配在校本科实习的高阶/学术岗位（可用 --all-levels 关闭）
 SENIOR_PAT = re.compile(
-    r"高级|资深|主管|负责人|专家|总监|经理|架构师|[3-9]\s*年以上|10\s*年以上"
-    r"|senior|principal|director|head of|manager|architect|staff engineer|tech lead|lead engineer"
+    r"高级|资深|主管|负责人|专家|总监|经理|架构师|主任|总裁|董事|[1-9]\s*年以上"
+    r"|senior|principal|director|head of|\bhead\b|manager|supervisor|\bleader\b|architect|"
+    r"staff engineer|tech lead|lead engineer|chief|vice president|\bvp\b"
     r"|(?<![A-Za-z])Sr\.?(?![A-Za-z])",
     re.I)
 ACADEMIC_PAT = re.compile(
     r"博士|博士后|博后|PhD|PostDoc|Postdoc|教授|教职|研究助理|RA\b|MPhil|招生", re.I)
+# 明显不招本科应届生的补充信号（硕士起步/经验年限/MSL/经理缩写/操作工等）
+BACHELOR_NO_PAT = re.compile(
+    r"硕士(?:及以上|以上|起步|起)|硕士研究生|研究生(?:及以上|以上|学历)|仅限硕士|"
+    r"Medical Science Liaison|\bMSL\b|\bDSM\b|"
+    r"[1-9]\s*年(?:以上|及以上)?(?:相关|工作)*(?:工作)?经验|\d+\s*[-~]\s*\d+\s*年(?:以上)?(?:工作)?经验|"
+    r"\bmanger\b|(?<![A-Za-z])(?:II|III|IV)(?![A-Za-z])|"
+    r"操作工|普工|技工|\boperator\b", re.I)
 # 非技术/营销设计类标题（与 boss.py 的 NON_TECH 口径一致）
 NOISE_TITLE_PAT = re.compile(
     r"市场|营销|策划|推广|文案|新媒体|媒介|公关|销售|客服|招商|电销|运营|编辑|招聘|人事|"
@@ -138,6 +147,41 @@ def is_foreign_company(name):
         elif kw in n:
             return True
     return False
+
+
+NON_CN_LOC_PAT = re.compile(
+    r"Taiwan|TWN|Hsinchu|Tainan|Taoyuan|Taichung|Kaohsiung|Chiayi|Singapore|"
+    r"United States|USA|Canada|India|Bangalore|London|United Kingdom|\bUK\b|Japan|Korea|Germany|France|Australia|Europe|"
+    r"Phoenix|\bAZ\b|\(US\)|\(UK\)|印度|日本|韩国|新加坡|台湾", re.I)
+CN_LOC_PAT = re.compile(
+    r"中国|China|PRC|CHN|(?<![A-Za-z])CN(?![A-Za-z])|"
+    r"北京|上海|深圳|广州|天津|重庆|苏州|杭州|成都|西安|南京|武汉|合肥|无锡|厦门|长沙|郑州|济南|青岛|大连|沈阳|宁波|"
+    r"温州|福州|南昌|昆明|贵阳|南宁|海口|兰州|太原|石家庄|哈尔滨|长春|呼和浩特|乌鲁木齐|银川|西宁|拉萨|"
+    r"中山|珠海|东莞|佛山|惠州|常州|南通|嘉兴|绍兴|泉州|湖州|临沂|淄博|亦庄|"
+    r"Beijing|Shanghai|Shenzhen|Guangzhou|Tianjin|Chongqing|Suzhou|Hangzhou|Chengdu|Xi'an|Xian|Hefei|Nanjing|"
+    r"Wuhan|Wuxi|Xiamen|Changsha|Zhengzhou|Jinan|Qingdao|Dalian|Shenyang|Ningbo|Wenzhou|Fuzhou|Nanchang|Kunming|"
+    r"Guiyang|Nanning|Haikou|Lanzhou|Taiyuan|Shijiazhuang|Harbin|Changchun|Hohhot|Urumqi|Yinchuan|Xining", re.I)
+
+
+def is_china_location(it):
+    """判断岗位是否在中国大陆（排除港澳台/海外）；“N 个地点”时用 Workday 链接里的地点路径。"""
+    loc = (it.get("location") or "").strip()
+    if re.fullmatch(r"(?:remote|hybrid)(?:\s*\([^)]*\))?", loc, re.I):
+        return False
+    if NON_CN_LOC_PAT.search(loc):
+        return False
+    if CN_LOC_PAT.search(loc):
+        return True
+    url = it.get("url") or ""
+    m = re.search(r"/job/([^/?#]+)", url)
+    path = m.group(1) if m else ""
+    if path:
+        if NON_CN_LOC_PAT.search(path):
+            return False
+        if CN_LOC_PAT.search(path):
+            return True
+    # 地点为“N 个地点/Locations”且链接里也没写地点，或原本无地点：无法确认非中国，先保留
+    return True
 
 
 INSTITUTE_PAT = re.compile(r"研究所|研究院|大学|学院|中学|小学|医院|双选会|宣讲会|招聘会|沙龙|论坛|峰会")
@@ -435,6 +479,9 @@ def filter_items(items, args, profile=None):
     today = dt.date.today()
     junior_flag = bool(getattr(args, "junior_only", False))
     junior_pat = re.compile(r"实习|校招|应届|秋招|春招|2027|27届|暑期|intern", re.I)
+    # --foreign 默认按“在中国的外企 + 只过滤不招本科应届生的岗位”处理，其余全保留
+    bachelor_mode = (bool(getattr(args, "bachelor_only", False))
+                     or (bool(getattr(args, "foreign", False)) and not getattr(args, "all_levels", False)))
 
     scored = []
     for it in items:
@@ -444,8 +491,11 @@ def filter_items(items, args, profile=None):
             comp = it.get("company") or ""
             if is_big_company(comp) or INSTITUTE_PAT.search(comp):
                 continue
-        if getattr(args, "foreign", False) and not is_foreign_company(it.get("company") or ""):
-            continue
+        if getattr(args, "foreign", False):
+            if not is_foreign_company(it.get("company") or ""):
+                continue
+            if not getattr(args, "include_overseas", False) and not is_china_location(it):
+                continue
         if cutoff:
             d = it.get("date") or ""
             if not d or d < cutoff:
@@ -468,10 +518,15 @@ def filter_items(items, args, profile=None):
         is_junior = bool(junior_pat.search(title + " " + (it.get("note") or "")))
         if junior_flag and not is_junior:
             continue
-        if not args.all_levels and (SENIOR_PAT.search(title) or ACADEMIC_PAT.search(title)
-                                    or NOISE_TITLE_PAT.search(title)):
-            continue
-        if DRIVEN_NOISE_PAT.search(title) and not DRIVER_REAL_PAT.search(title):
+        if not args.all_levels:
+            if bachelor_mode:
+                if (SENIOR_PAT.search(title) or ACADEMIC_PAT.search(title)
+                        or BACHELOR_NO_PAT.search(title + " " + (it.get("note") or ""))):
+                    continue
+            elif (SENIOR_PAT.search(title) or ACADEMIC_PAT.search(title)
+                  or NOISE_TITLE_PAT.search(title)):
+                continue
+        if not bachelor_mode and DRIVEN_NOISE_PAT.search(title) and not DRIVER_REAL_PAT.search(title):
             continue
         if getattr(args, "tech", False) and not TECH_TITLE_PAT.search(title):
             continue
@@ -525,7 +580,7 @@ def write_shortlist(name, items, limit, args):
     path = os.path.join(REPORTS_DIR, f"recruit_shortlist_{name}.md")
     shown = items[:limit]
     if getattr(args, "foreign", False):
-        scope = "外企（按公司名匹配常见外企/合资）"
+        scope = "在中国的外企（按公司名匹配常见外企/合资）"
     elif args.sme:
         scope = "中小公司（已排除大厂/知名大企业）"
     else:
@@ -537,7 +592,10 @@ def write_shortlist(name, items, limit, args):
         f"- 范围：{scope}；命中 {len(items)} 条，展示前 {len(shown)} 条"
         + (f"；时间范围：近 {args.days} 天" if args.days else "")
         + (f"；关键词：{args.keyword}" if args.keyword else "")
-        + ("；仅技术/实习/校招标题" if getattr(args, "tech", False) else ""),
+        + ("；仅技术/实习/校招标题" if getattr(args, "tech", False) else "")
+        + ("；仅过滤不招本科应届生的岗位，其余保留"
+           if (getattr(args, "bachelor_only", False)
+               or (getattr(args, "foreign", False) and not getattr(args, "all_levels", False))) else ""),
         "- 数据来源：GitHub 第三方社区合集，非 Boss 岗位，投递前请以官网为准",
         "",
         "| # | 公司 | 岗位/标题 | 地点 | 日期 | 来源 | 链接 |",
@@ -572,6 +630,8 @@ def main():
     ap.add_argument("--sme", action="store_true", help="只保留中小公司岗位（按公司名排除大厂/知名大企业）")
     ap.add_argument("--foreign", action="store_true", help="只保留外企/合资岗位（按公司名匹配常见外企）")
     ap.add_argument("--tech", action="store_true", help="只要标题含技术/研发/实习/校招关键词的岗位")
+    ap.add_argument("--bachelor-only", action="store_true",
+                    help="只过滤不招本科应届生的岗位（高级/主管/经理/博士/硕士起步/经验年限等），其余全保留")
     ap.add_argument("--all-cities", action="store_true", help="忽略 profile 的城市限制（用于中小公司全国岗位）")
     args = ap.parse_args()
 
