@@ -37,7 +37,8 @@ ACADEMIC_PAT = re.compile(
 NOISE_TITLE_PAT = re.compile(
     r"市场|营销|策划|推广|文案|新媒体|媒介|公关|销售|客服|招商|电销|运营|编辑|招聘|人事|"
     r"行政|商务拓展|技术支持|实施|运维|售后|驻场|设计|创意|内容|创作|美术|原画|视频|剪辑|"
-    r"美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|UI|UX|交互", re.I)
+    r"美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|UI|UX|交互|采购|双选会|宣讲会|招聘会|"
+    r"产品经理|产品运营|产品助理", re.I)
 # “AI驱动/角色驱动/驱动下”里的“驱动”不是嵌入式驱动开发
 DRIVEN_NOISE_PAT = re.compile(
     r"(?:AI|数据|角色|语音|对话|模型|算法|业务|创新|技术|数字|动画)\s*驱动|驱动下的", re.I)
@@ -327,10 +328,13 @@ def filter_items(items, args, profile=None):
     kws = [k.strip().lower() for k in (args.keyword or "").split(",") if k.strip()]
     cities = [c.strip() for c in (args.city or "").split(",") if c.strip()]
     includes, excludes = [], []
+    prefer, avoid = [], []
     if profile:
         cities = cities or [c for c in profile.get("cities") or [] if c]
         includes = [str(w).lower() for w in profile.get("include") or [] if str(w).strip()]
         excludes = [str(w).lower() for w in profile.get("exclude") or [] if str(w).strip()]
+        prefer = [str(w).lower() for w in profile.get("prefer") or [] if str(w).strip()]
+        avoid = [str(w).lower() for w in profile.get("avoid") or [] if str(w).strip()]
     src_filter = [s.strip().lower() for s in (args.source or "").split(",") if s.strip()]
     cutoff = ""
     if args.days and args.days > 0:
@@ -387,6 +391,10 @@ def filter_items(items, args, profile=None):
                           + min(4, len(text_hits)))
         if kws:
             score += sum(3 if _contains(title_l, k) else 1 for k in kws)
+        if prefer:
+            score += 4 * sum(1 for w in prefer if _contains(title_l, w))
+        if avoid:
+            score -= 3 * sum(1 for w in avoid if _contains(title_l, w))
         if is_junior:
             score += 3
         if cities and loc and any(c in loc for c in cities):
