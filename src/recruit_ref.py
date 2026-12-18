@@ -37,8 +37,9 @@ ACADEMIC_PAT = re.compile(
 NOISE_TITLE_PAT = re.compile(
     r"市场|营销|策划|推广|文案|新媒体|媒介|公关|销售|客服|招商|电销|运营|编辑|招聘|人事|"
     r"行政|商务拓展|技术支持|实施|运维|售后|驻场|设计|创意|内容|创作|美术|原画|视频|剪辑|"
-    r"美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|UI|UX|交互|采购|双选会|宣讲会|招聘会|"
-    r"产品经理|产品运营|产品助理", re.I)
+    "美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|UI|UX|交互|采购|双选会|宣讲会|招聘会|"
+    r"产品经理|产品运营|产品助理|沙龙|招才引智|全球行|专场|论坛|峰会|讲座|公开课|训练营|"
+    r"研究所|研究院", re.I)
 # “AI驱动/角色驱动/驱动下”里的“驱动”不是嵌入式驱动开发
 DRIVEN_NOISE_PAT = re.compile(
     r"(?:AI|数据|角色|语音|对话|模型|算法|业务|创新|技术|数字|动画)\s*驱动|驱动下的", re.I)
@@ -49,6 +50,39 @@ DRIVER_REAL_PAT = re.compile(
 FOREIGN_LOC_PAT = re.compile(
     r"United States|USA|Canada|India|Bangalore|Remote,|London|United Kingdom|"
     r"Singapore|Japan|Korea|Germany|France|Australia|Europe|印度|日本|韩国|新加坡", re.I)
+
+# 常见“大厂/知名大企业”关键词（用于 --sme 只保留中小公司岗位）
+BIG_COMPANIES = (
+    "腾讯", "字节", "抖音", "阿里", "淘宝", "天猫", "百度", "美团", "京东", "网易", "华为",
+    "小米", "拼多多", "快手", "滴滴", "蚂蚁", "哔哩", "bilibili", "新浪", "携程", "去哪儿",
+    "唯品会", "小红书", "得物", "米哈游", "理想", "蔚来", "小鹏", "比亚迪", "宁德时代",
+    "中兴", "联想", "商汤", "地平线", "大疆", "科大讯飞", "海康", "大华", "中国移动",
+    "中国联通", "中国电信", "国家电网", "南方电网", "中国中车", "中国建筑", "中国石油",
+    "中国石化", "虾皮", "shopee", "shein", "货拉拉", "满帮", "58同城", "同程", "途虎",
+    "贝壳", "自如", "链家", "格力", "美的", "海尔", "TCL", "创维", "长鑫", "中芯",
+    "京东方", "紫光", "用友", "金蝶", "浪潮", "东软", "软通", "中软", "文思", "诚迈",
+    "寒武纪", "旷视", "云从", "依图", "第四范式", "零跑", "吉利", "长城汽车", "长安汽车",
+    "广汽", "上汽", "一汽", "东风", "奇瑞", "北汽", "赛力斯", "小马智行", "文远知行",
+    "Momenta", "元戎启行", "极氪", "岚图", "海信", "传音", "华勤", "闻泰", "立讯", "歌尔",
+    "蓝思", "工业富联", "富士康", "迈瑞", "联影", "药明", "恒瑞", "中国东方电气",
+    "中国电子", "中国电科", "中国航天", "中国航空", "中国船舶", "中国兵器", "中核",
+    "中广核", "国家能源", "国电投", "中国华能", "中国大唐", "中国华电", "中国三峡",
+    "GitLab", "gitlab", "PostHog", "posthog", "NVIDIA", "Intel", "Intel", "Amazon",
+    "Google", "Microsoft", "Apple", "Meta", "三星", "西门子", "博世", "施耐德", "ABB",
+    "飞利浦", "松下", "索尼", "丰田", "本田", "大众", "宝马", "奔驰", "特斯拉", "甲骨文",
+    "SAP", "IBM", "埃森哲", "德勤", "普华永道", "安永", "毕马威",
+    "vivo", "oppo", "荣耀", "360", "应用材料", "英特尔", "Intel", "恩智浦", "NXP",
+    "高通", "博通", "德州仪器", "AMD", "英伟达", "戴尔", "惠普", "思科", "中车",
+    "东方电气", "中讯邮电", "中国航发", "中国兵器", "中国电子科技",
+)
+
+
+def is_big_company(name):
+    n = (name or "").lower()
+    return any(b.lower() in n for b in BIG_COMPANIES)
+
+
+INSTITUTE_PAT = re.compile(r"研究所|研究院|大学|学院|中学|小学|医院|双选会|宣讲会|招聘会|沙龙|论坛|峰会")
 
 # source 名 -> (本地目录名, 仓库地址)
 SOURCES = {
@@ -330,7 +364,8 @@ def filter_items(items, args, profile=None):
     includes, excludes = [], []
     prefer, avoid = [], []
     if profile:
-        cities = cities or [c for c in profile.get("cities") or [] if c]
+        if not getattr(args, "all_cities", False):
+            cities = cities or [c for c in profile.get("cities") or [] if c]
         includes = [str(w).lower() for w in profile.get("include") or [] if str(w).strip()]
         excludes = [str(w).lower() for w in profile.get("exclude") or [] if str(w).strip()]
         prefer = [str(w).lower() for w in profile.get("prefer") or [] if str(w).strip()]
@@ -347,6 +382,10 @@ def filter_items(items, args, profile=None):
     for it in items:
         if src_filter and it.get("source", "").lower() not in src_filter:
             continue
+        if getattr(args, "sme", False):
+            comp = it.get("company") or ""
+            if is_big_company(comp) or INSTITUTE_PAT.search(comp):
+                continue
         if cutoff:
             d = it.get("date") or ""
             if not d or d < cutoff:
@@ -421,11 +460,12 @@ def write_shortlist(name, items, limit, args):
     os.makedirs(REPORTS_DIR, exist_ok=True)
     path = os.path.join(REPORTS_DIR, f"recruit_shortlist_{name}.md")
     shown = items[:limit]
+    scope = "中小公司（已排除大厂/知名大企业）" if args.sme else "全部公司"
     lines = [
         f"# 外部招聘合集 · 筛选结果（{name}）",
         "",
         f"- 生成时间：{dt.datetime.now().strftime('%Y-%m-%d %H:%M')}",
-        f"- 命中 {len(items)} 条，展示前 {len(shown)} 条"
+        f"- 范围：{scope}；命中 {len(items)} 条，展示前 {len(shown)} 条"
         + (f"；时间范围：近 {args.days} 天" if args.days else "")
         + (f"；关键词：{args.keyword}" if args.keyword else ""),
         "- 数据来源：GitHub 第三方社区合集，非 Boss 岗位，投递前请以官网为准",
@@ -459,6 +499,8 @@ def main():
     ap.add_argument("--all-levels", action="store_true", help="不过滤高级/资深/博士/博后等岗位")
     ap.add_argument("--junior-only", action="store_true", help="只要标题/备注含 实习/校招/应届/2027 等的条目")
     ap.add_argument("--include-overseas", action="store_true", help="不排除海外地点岗位")
+    ap.add_argument("--sme", action="store_true", help="只保留中小公司岗位（按公司名排除大厂/知名大企业）")
+    ap.add_argument("--all-cities", action="store_true", help="忽略 profile 的城市限制（用于中小公司全国岗位）")
     args = ap.parse_args()
 
     if args.update:
@@ -500,7 +542,8 @@ def main():
             _out(f"    {it['url']}")
 
     if args.profile:
-        path = write_shortlist(pname, matched, args.limit, args)
+        fname = f"sme_{pname}" if args.sme else pname
+        path = write_shortlist(fname, matched, args.limit, args)
         _out(f"[清单] {path}")
 
 
