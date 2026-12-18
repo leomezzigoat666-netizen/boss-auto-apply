@@ -28,9 +28,26 @@ REPORTS_DIR = os.path.join(ROOT, "reports")
 
 # 默认过滤掉明显不匹配在校本科实习的高阶/学术岗位（可用 --all-levels 关闭）
 SENIOR_PAT = re.compile(
-    r"高级|资深|主管|负责人|专家|总监|经理|架构师|[3-9]\s*年以上|10\s*年以上", re.I)
+    r"高级|资深|主管|负责人|专家|总监|经理|架构师|[3-9]\s*年以上|10\s*年以上"
+    r"|senior|principal|director|head of|manager|architect|staff engineer|tech lead|lead engineer",
+    re.I)
 ACADEMIC_PAT = re.compile(
     r"博士|博士后|博后|PhD|PostDoc|Postdoc|教授|教职|研究助理|RA\b|MPhil|招生", re.I)
+# 非技术/营销设计类标题（与 boss.py 的 NON_TECH 口径一致）
+NOISE_TITLE_PAT = re.compile(
+    r"市场|营销|策划|推广|文案|新媒体|媒介|公关|销售|客服|招商|电销|运营|编辑|招聘|人事|"
+    r"行政|商务拓展|技术支持|实施|运维|售后|驻场|设计|创意|内容|创作|美术|原画|视频|剪辑|"
+    r"美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|UI|UX|交互", re.I)
+# “AI驱动/角色驱动/驱动下”里的“驱动”不是嵌入式驱动开发
+DRIVEN_NOISE_PAT = re.compile(
+    r"(?:AI|数据|角色|语音|对话|模型|算法|业务|创新|技术|数字|动画)\s*驱动|驱动下的", re.I)
+DRIVER_REAL_PAT = re.compile(
+    r"驱动(?:开发|工程师|程序|软件|架构|移植|设计)|(?:Linux|内核|BSP|固件|设备|外设|传感器)\s*驱动|"
+    r"驱动\s*开发", re.I)
+# 默认排除明显是海外的岗位（可用 --include-overseas 放开）
+FOREIGN_LOC_PAT = re.compile(
+    r"United States|USA|Canada|India|Bangalore|Remote,|London|United Kingdom|"
+    r"Singapore|Japan|Korea|Germany|France|Australia|Europe|印度|日本|韩国|新加坡", re.I)
 
 # source 名 -> (本地目录名, 仓库地址)
 SOURCES = {
@@ -333,28 +350,41 @@ def filter_items(items, args, profile=None):
         title = it.get("title") or ""
         title_l = title.lower()
         loc = it.get("location") or ""
-        hay = " ".join([it.get("company") or "", title, loc, it.get("note") or "",
-                        it.get("text") or ""]).lower()
+        short_hay = " ".join([it.get("company") or "", title, loc, it.get("note") or ""]).lower()
+        hay = " ".join([short_hay, it.get("text") or ""]).lower()
         if cities:
             if loc and not any(c in loc for c in cities) and not re.search(
                     r"全国|不限|远程|remote|global|全球", loc, re.I):
                 continue
+        if FOREIGN_LOC_PAT.search(loc + " " + title) and not getattr(args, "include_overseas", False):
+            continue
         if kws and not all(_contains(hay, k) for k in kws):
             continue
         is_junior = bool(junior_pat.search(title + " " + (it.get("note") or "")))
         if junior_flag and not is_junior:
             continue
-        if not args.all_levels and (SENIOR_PAT.search(title) or ACADEMIC_PAT.search(title)):
+        if not args.all_levels and (SENIOR_PAT.search(title) or ACADEMIC_PAT.search(title)
+                                    or NOISE_TITLE_PAT.search(title)):
+            continue
+        if DRIVEN_NOISE_PAT.search(title) and not DRIVER_REAL_PAT.search(title):
             continue
         if excludes and any(_contains(title_l, w) for w in excludes):
             continue
         score = 0
         if includes:
             title_hits = [w for w in includes if _contains(title_l, w)]
-            text_hits = [w for w in includes if w not in title_hits and _contains(hay, w)]
-            if not title_hits and not text_hits:
-                continue
-            score += 6 * len(title_hits) + min(4, len(text_hits))
+            short_hits = [w for w in includes if _contains(short_hay, w)]
+            text_hits = [w for w in includes if w not in short_hits and _contains(hay, w)]
+            if it.get("source") == "job-radar":
+                # 招聘平台 JD 正文很长，只认标题命中，避免 JD 里的“电子/测试”等词把无关岗位带进来
+                if not title_hits:
+                    continue
+                score += 6 * len(title_hits) + min(3, len(text_hits))
+            else:
+                if not short_hits and not text_hits:
+                    continue
+                score += (6 * len(title_hits) + 2 * len([w for w in short_hits if w not in title_hits])
+                          + min(4, len(text_hits)))
         if kws:
             score += sum(3 if _contains(title_l, k) else 1 for k in kws)
         if is_junior:
@@ -420,6 +450,7 @@ def main():
     ap.add_argument("--limit", type=int, default=30, help="展示/写入条数上限")
     ap.add_argument("--all-levels", action="store_true", help="不过滤高级/资深/博士/博后等岗位")
     ap.add_argument("--junior-only", action="store_true", help="只要标题/备注含 实习/校招/应届/2027 等的条目")
+    ap.add_argument("--include-overseas", action="store_true", help="不排除海外地点岗位")
     args = ap.parse_args()
 
     if args.update:
