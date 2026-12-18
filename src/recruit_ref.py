@@ -8,6 +8,7 @@
   python src/recruit_ref.py --build                           # 只重建索引
   python src/recruit_ref.py --stats                           # 看数据量/日期范围
   python src/recruit_ref.py --profile embedded --days 365     # 按 profile 筛选并写清单
+  python src/recruit_ref.py --foreign --tech --days 180 --all-cities  # 只看近半年外企技术/实习岗
   python src/recruit_ref.py --keyword 嵌入式,深圳 --limit 20   # 关键词搜索
 """
 from __future__ import annotations
@@ -29,7 +30,8 @@ REPORTS_DIR = os.path.join(ROOT, "reports")
 # 默认过滤掉明显不匹配在校本科实习的高阶/学术岗位（可用 --all-levels 关闭）
 SENIOR_PAT = re.compile(
     r"高级|资深|主管|负责人|专家|总监|经理|架构师|[3-9]\s*年以上|10\s*年以上"
-    r"|senior|principal|director|head of|manager|architect|staff engineer|tech lead|lead engineer",
+    r"|senior|principal|director|head of|manager|architect|staff engineer|tech lead|lead engineer"
+    r"|(?<![A-Za-z])Sr\.?(?![A-Za-z])",
     re.I)
 ACADEMIC_PAT = re.compile(
     r"博士|博士后|博后|PhD|PostDoc|Postdoc|教授|教职|研究助理|RA\b|MPhil|招生", re.I)
@@ -37,7 +39,8 @@ ACADEMIC_PAT = re.compile(
 NOISE_TITLE_PAT = re.compile(
     r"市场|营销|策划|推广|文案|新媒体|媒介|公关|销售|客服|招商|电销|运营|编辑|招聘|人事|"
     r"行政|商务拓展|技术支持|实施|运维|售后|驻场|设计|创意|内容|创作|美术|原画|视频|剪辑|"
-    "美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|UI|UX|交互|采购|双选会|宣讲会|招聘会|"
+    "美工|主播|直播|教研|讲师|教师|售前|咨询|培训|星探|(?<![A-Za-z])(?:UI|UX)(?![A-Za-z])|交互|"
+    r"采购|双选会|宣讲会|招聘会|"
     r"产品经理|产品运营|产品助理|沙龙|招才引智|全球行|专场|论坛|峰会|讲座|公开课|训练营|"
     r"研究所|研究院", re.I)
 # “AI驱动/角色驱动/驱动下”里的“驱动”不是嵌入式驱动开发
@@ -48,8 +51,10 @@ DRIVER_REAL_PAT = re.compile(
     r"驱动\s*开发", re.I)
 # 默认排除明显是海外的岗位（可用 --include-overseas 放开）
 FOREIGN_LOC_PAT = re.compile(
-    r"United States|USA|Canada|India|Bangalore|Remote,|London|United Kingdom|"
-    r"Singapore|Japan|Korea|Germany|France|Australia|Europe|印度|日本|韩国|新加坡", re.I)
+    r"United States|USA|Canada|India|Bangalore|Remote,|London|United Kingdom|\bUK\b|"
+    r"\(US\)|\(UK\)|Singapore|Japan|Korea|Germany|France|Australia|Europe|"
+    r"Taiwan|台湾|Hsinchu|Tainan|Taoyuan|Taichung|Kaohsiung|"
+    r"印度|日本|韩国|新加坡", re.I)
 
 # 常见“大厂/知名大企业”关键词（用于 --sme 只保留中小公司岗位）
 BIG_COMPANIES = (
@@ -77,9 +82,62 @@ BIG_COMPANIES = (
 )
 
 
+# 标题含技术/研发/实习/校招关键词（用于 --tech 过滤纯销售/市场/医疗代表类岗位）
+TECH_TITLE_PAT = re.compile(
+    r"工程师|技术员|研发|开发|算法|软件|硬件|电子|电气|嵌入|驱动|固件|芯片|半导体|测试|系统|数据|网络|安全|"
+    r"(?<![A-Za-z])(?:AI|LLM|Agent)(?![A-Za-z])|"
+    r"\b(?:intern(?:ship)?|engineer(?:ing)?|developer|software|hardware|firmware|algorithm|scientist|"
+    r"technologist|technician|test(?:ing)?|campus|graduate)\b|2027|校招|实习", re.I)
+
+
 def is_big_company(name):
     n = (name or "").lower()
     return any(b.lower() in n for b in BIG_COMPANIES)
+
+
+# 常见外企/合资公司关键词（用于 --foreign 只看外企岗位）
+FOREIGN_COMPANIES = (
+    # 已在当前索引中出现
+    "辉瑞", "Pfizer", "恩智浦", "NXP", "科磊", "KLA", "3M", "应用材料", "Applied Materials",
+    "雅培", "Abbott", "阿斯利康", "AstraZeneca", "英伟达", "NVIDIA", "英特尔", "Intel",
+    "IBM", "微软", "Microsoft", "高通", "Qualcomm", "苹果", "Apple", "戴尔", "Dell",
+    # 其他常见外企/合资（数据源扩充后同样生效）
+    "AMD", "博通", "Broadcom", "德州仪器", "Texas Instruments", "英飞凌", "Infineon",
+    "意法半导体", "STMicroelectronics", "瑞萨", "Renesas", "安森美", "onsemi", "美光", "Micron",
+    "安谋", "爱立信", "Ericsson", "诺基亚", "Nokia", "思科", "Cisco", "甲骨文", "Oracle",
+    "SAP", "西门子", "Siemens", "博世", "Bosch", "施耐德", "Schneider", "ABB", "飞利浦", "Philips",
+    "霍尼韦尔", "Honeywell", "艾默生", "Emerson", "罗克韦尔", "Rockwell", "欧姆龙", "Omron",
+    "基恩士", "Keyence", "松下", "Panasonic", "索尼", "Sony", "三星", "Samsung", "LG",
+    "丰田", "Toyota", "本田", "Honda", "日产", "Nissan", "大众汽车", "Volkswagen", "宝马", "BMW",
+    "奔驰", "Mercedes-Benz", "特斯拉", "Tesla", "福特", "Ford", "通用汽车", "General Motors",
+    "现代汽车", "起亚", "沃尔沃", "Volvo", "空客", "Airbus", "波音", "Boeing",
+    "发那科", "FANUC", "安川", "Yaskawa", "库卡", "KUKA", "蔡司", "ZEISS", "TRUMPF",
+    "丹佛斯", "Danfoss", "康明斯", "Cummins", "卡特彼勒", "Caterpillar", "约翰迪尔", "Deere",
+    "强生", "Johnson & Johnson", "罗氏", "Roche", "诺华", "Novartis", "默沙东", "MSD",
+    "赛诺菲", "Sanofi", "葛兰素史克", "GSK", "拜耳", "Bayer", "礼来", "Eli Lilly",
+    "诺和诺德", "Novo Nordisk", "勃林格殷格翰", "Boehringer", "武田", "Takeda",
+    "赛默飞", "Thermo Fisher", "安捷伦", "Agilent", "丹纳赫", "Danaher", "默克", "Merck",
+    "巴斯夫", "BASF", "陶氏", "Dow", "杜邦", "DuPont", "汉高", "Henkel", "赢创", "Evonik",
+    "联合利华", "Unilever", "宝洁", "Procter", "雀巢", "Nestle", "可口可乐", "Coca-Cola",
+    "百事", "PepsiCo", "麦当劳", "McDonald", "星巴克", "Starbucks", "沃尔玛", "Walmart",
+    "宜家", "IKEA", "耐克", "Nike", "阿迪达斯", "Adidas", "壳牌", "Shell",
+    "埃克森美孚", "Exxon", "道达尔", "TotalEnergies", "英国石油",
+    "埃森哲", "Accenture", "德勤", "Deloitte", "普华永道", "PwC", "安永", "毕马威", "KPMG",
+    "亚马逊", "Amazon", "谷歌", "Google", "Meta", "GitLab", "PostHog",
+)
+
+
+def is_foreign_company(name):
+    n = (name or "").strip()
+    if not n or "://" in n:
+        return False
+    for kw in FOREIGN_COMPANIES:
+        if re.fullmatch(r"[A-Za-z0-9&.+\- ]+", kw):
+            if re.search(r"(?<![A-Za-z0-9])" + re.escape(kw) + r"(?![A-Za-z0-9])", n, re.I):
+                return True
+        elif kw in n:
+            return True
+    return False
 
 
 INSTITUTE_PAT = re.compile(r"研究所|研究院|大学|学院|中学|小学|医院|双选会|宣讲会|招聘会|沙龙|论坛|峰会")
@@ -386,6 +444,8 @@ def filter_items(items, args, profile=None):
             comp = it.get("company") or ""
             if is_big_company(comp) or INSTITUTE_PAT.search(comp):
                 continue
+        if getattr(args, "foreign", False) and not is_foreign_company(it.get("company") or ""):
+            continue
         if cutoff:
             d = it.get("date") or ""
             if not d or d < cutoff:
@@ -399,7 +459,9 @@ def filter_items(items, args, profile=None):
             if loc and not any(c in loc for c in cities) and not re.search(
                     r"全国|不限|远程|remote|global|全球", loc, re.I):
                 continue
-        if FOREIGN_LOC_PAT.search(loc + " " + title) and not getattr(args, "include_overseas", False):
+        if not getattr(args, "include_overseas", False) and (
+                FOREIGN_LOC_PAT.search(loc + " " + title)
+                or re.fullmatch(r"(?:remote|hybrid)(?:\s*\([^)]*\))?", loc.strip(), re.I)):
             continue
         if kws and not all(_contains(hay, k) for k in kws):
             continue
@@ -410,6 +472,8 @@ def filter_items(items, args, profile=None):
                                     or NOISE_TITLE_PAT.search(title)):
             continue
         if DRIVEN_NOISE_PAT.search(title) and not DRIVER_REAL_PAT.search(title):
+            continue
+        if getattr(args, "tech", False) and not TECH_TITLE_PAT.search(title):
             continue
         if excludes and any(_contains(title_l, w) for w in excludes):
             continue
@@ -460,14 +524,20 @@ def write_shortlist(name, items, limit, args):
     os.makedirs(REPORTS_DIR, exist_ok=True)
     path = os.path.join(REPORTS_DIR, f"recruit_shortlist_{name}.md")
     shown = items[:limit]
-    scope = "中小公司（已排除大厂/知名大企业）" if args.sme else "全部公司"
+    if getattr(args, "foreign", False):
+        scope = "外企（按公司名匹配常见外企/合资）"
+    elif args.sme:
+        scope = "中小公司（已排除大厂/知名大企业）"
+    else:
+        scope = "全部公司"
     lines = [
         f"# 外部招聘合集 · 筛选结果（{name}）",
         "",
         f"- 生成时间：{dt.datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"- 范围：{scope}；命中 {len(items)} 条，展示前 {len(shown)} 条"
         + (f"；时间范围：近 {args.days} 天" if args.days else "")
-        + (f"；关键词：{args.keyword}" if args.keyword else ""),
+        + (f"；关键词：{args.keyword}" if args.keyword else "")
+        + ("；仅技术/实习/校招标题" if getattr(args, "tech", False) else ""),
         "- 数据来源：GitHub 第三方社区合集，非 Boss 岗位，投递前请以官网为准",
         "",
         "| # | 公司 | 岗位/标题 | 地点 | 日期 | 来源 | 链接 |",
@@ -500,8 +570,13 @@ def main():
     ap.add_argument("--junior-only", action="store_true", help="只要标题/备注含 实习/校招/应届/2027 等的条目")
     ap.add_argument("--include-overseas", action="store_true", help="不排除海外地点岗位")
     ap.add_argument("--sme", action="store_true", help="只保留中小公司岗位（按公司名排除大厂/知名大企业）")
+    ap.add_argument("--foreign", action="store_true", help="只保留外企/合资岗位（按公司名匹配常见外企）")
+    ap.add_argument("--tech", action="store_true", help="只要标题含技术/研发/实习/校招关键词的岗位")
     ap.add_argument("--all-cities", action="store_true", help="忽略 profile 的城市限制（用于中小公司全国岗位）")
     args = ap.parse_args()
+
+    if args.sme and args.foreign:
+        ap.error("--sme 与 --foreign 不能同时使用")
 
     if args.update:
         update_sources()
@@ -541,8 +616,10 @@ def main():
         if it.get("url"):
             _out(f"    {it['url']}")
 
-    if args.profile:
-        fname = f"sme_{pname}" if args.sme else pname
+    if args.profile or args.foreign or args.sme or args.tech:
+        prefix = "foreign" if args.foreign else ("sme" if args.sme else "")
+        parts = [p for p in (prefix, "tech" if args.tech else "", pname if args.profile else "") if p]
+        fname = "_".join(parts) or "search"
         path = write_shortlist(fname, matched, args.limit, args)
         _out(f"[清单] {path}")
 

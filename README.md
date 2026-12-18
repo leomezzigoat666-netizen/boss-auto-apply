@@ -126,9 +126,13 @@ python src/recruit_ref.py --keyword 嵌入式 --source job-radar,Xbotics --all-l
 
 # 只看中小公司：--sme 按公司名排除大厂/知名大企业、研究机构（--all-cities 不限城市）
 python src/recruit_ref.py --profile my --sme --all-cities --days 365 --limit 40
+
+# 只看外企/合资：--foreign 按公司名匹配常见外企；--tech 只保留标题含技术/研发/实习/校招关键词的岗位
+python src/recruit_ref.py --foreign --tech --all-cities --days 180 --limit 80
+python src/recruit_ref.py --profile my --foreign --all-cities --days 365 --limit 30
 ```
 
-> `--profile` 需要 profile 里配置了 `include` / `exclude` 词表（以及可选的 `cities`）；只有简历渲染字段的 profile 请改用 `--keyword`。profile 还可选填 `prefer`（标题命中加分）与 `avoid`（标题命中降权）用于排序；`--sme` 的结果写入 `reports/recruit_shortlist_sme_<family>.md`。
+> `--profile` 需要 profile 里配置了 `include` / `exclude` 词表（以及可选的 `cities`）；只有简历渲染字段的 profile 请改用 `--keyword`。profile 还可选填 `prefer`（标题命中加分）与 `avoid`（标题命中降权）用于排序；`--sme` 的结果写入 `reports/recruit_shortlist_sme_<family>.md`，`--foreign` 写入 `reports/recruit_shortlist_foreign[_<family>].md`（`--sme` 与 `--foreign` 互斥）。外企岗位多为英文标题，profile 的中文词表可能漏配，建议直接用 `--foreign --tech` 或补英文关键词。
 
 ## 运行产物说明
 
