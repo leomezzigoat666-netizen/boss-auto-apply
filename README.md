@@ -21,6 +21,7 @@
 │   ├── run_batch.py         # 按岗位族批量投递（小批量）
 │   ├── pool_filter.py       # 按新规则重新清洗已有岗位池
 │   ├── survey_jd.py         # 抓 JD 统计技能词命中率
+│   ├── recruit_ref.py       # 拉取 GitHub 校招/实习合集并按 profile 生成外部机会清单
 │   └── gh_scout.py          # GitHub 项目搜索/打分（素材调研）
 ├── profiles/
 │   └── example.json         # 虚构示例配置（唯一入库的 profile）
@@ -96,6 +97,35 @@ python src/survey_jd.py --family=ai_app --limit=20
 ```
 
 > `--family=my` 对应读取 `profiles/my.json`，可创建多个 profile 对应不同求职方向。
+
+## 外部招聘合集参考（辅助投递）
+
+`src/recruit_ref.py` 会拉取 GitHub 上社区维护的国内校招/实习合集（Markdown 表格 / JSON / Markdown 岗位文件），统一解析成 `data/recruit/index.json`，按 profile 的岗位族词表筛选，输出可投清单 `reports/recruit_shortlist_<family>.md`。这些是第三方信息（非 Boss 岗位，脚本不会自动投递），投递前以官网为准；克隆内容放在 `data/recruit/`，已被 `.gitignore` 忽略，不会提交到仓库。
+
+默认数据源（可用 `--source` 单独指定）：
+
+- `Campus2027`：`namewyf/Campus2027`，2027 届互联网校招 & 实习信息汇总
+- `job-radar`：`Jasmine-Liu-min/job-radar`，27 届招聘信息台（结构化 JSON，更新频繁）
+- `Xbotics`：`Xbotics-Embodied-AI-club/Xbotics-Embodied-AI-Job`，具身智能/机器人/嵌入式方向岗位
+
+```bash
+# 克隆/更新三个仓库并重建索引
+python src/recruit_ref.py --update
+
+# 查看各数据源数量与日期范围
+python src/recruit_ref.py --stats
+
+# 按岗位族筛选（默认过滤高级/资深/博士/博后岗位；--junior-only 只看实习/校招/2027 届）
+python src/recruit_ref.py --profile my --days 180 --junior-only --limit 30
+
+# 关键词搜索（逗号分隔表示同时命中）
+python src/recruit_ref.py --keyword RAG,深圳 --days 365 --limit 20
+
+# 只搜词段/指定来源/关闭级别过滤
+python src/recruit_ref.py --keyword 嵌入式 --source job-radar,Xbotics --all-levels
+```
+
+> `--profile` 需要 profile 里配置了 `include` / `exclude` 词表（以及可选的 `cities`）；只有简历渲染字段的 profile 请改用 `--keyword`。
 
 ## 运行产物说明
 

@@ -1,0 +1,469 @@
+"""外部招聘合集参考：拉取 GitHub 上的国内校招/实习合集，解析成可筛选索引，辅助补充投递。
+
+数据来自第三方社区维护的 Markdown / JSON（不是 Boss 岗位，脚本不会自动投递），
+克隆内容与索引都放在 data/recruit/（已在 .gitignore 中忽略，不入公开仓库）。
+
+用法：
+  python src/recruit_ref.py --update                          # 克隆/更新三个仓库并重建索引
+  python src/recruit_ref.py --build                           # 只重建索引
+  python src/recruit_ref.py --stats                           # 看数据量/日期范围
+  python src/recruit_ref.py --profile embedded --days 365     # 按 profile 筛选并写清单
+  python src/recruit_ref.py --keyword 嵌入式,深圳 --limit 20   # 关键词搜索
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RECRUIT_DIR = os.path.join(ROOT, "data", "recruit")
+INDEX_PATH = os.path.join(RECRUIT_DIR, "index.json")
+REPORTS_DIR = os.path.join(ROOT, "reports")
+
+# 默认过滤掉明显不匹配在校本科实习的高阶/学术岗位（可用 --all-levels 关闭）
+SENIOR_PAT = re.compile(
+    r"高级|资深|主管|负责人|专家|总监|经理|架构师|[3-9]\s*年以上|10\s*年以上", re.I)
+ACADEMIC_PAT = re.compile(
+    r"博士|博士后|博后|PhD|PostDoc|Postdoc|教授|教职|研究助理|RA\b|MPhil|招生", re.I)
+
+# source 名 -> (本地目录名, 仓库地址)
+SOURCES = {
+    "Campus2027": (
+        "Campus2027",
+        "https://github.com/namewyf/Campus2027.git",
+    ),
+    "job-radar": (
+        "job-radar",
+        "https://github.com/Jasmine-Liu-min/job-radar.git",
+    ),
+    "Xbotics": (
+        "Xbotics-Embodied-AI-Job",
+        "https://github.com/Xbotics-Embodied-AI-club/Xbotics-Embodied-AI-Job.git",
+    ),
+}
+
+
+def _out(msg):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    print(msg)
+
+
+def norm_date(s):
+    """把 2026/7/20、2026年11月12日、20250213 等尽量归一成 YYYY-MM-DD；失败返回空串。"""
+    s = str(s or "").strip()
+    m = re.search(r"(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})", s)
+    if m:
+        try:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        except ValueError:
+            return ""
+    m = re.search(r"(20\d{2})[-/.年](\d{1,2})", s)
+    if m:
+        try:
+            return dt.date(int(m.group(1)), int(m.group(2)), 1).isoformat()
+        except ValueError:
+            return ""
+    m = re.search(r"(20\d{2})(\d{2})(\d{2})", s)
+    if m:
+        try:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        except ValueError:
+            return ""
+    return ""
+
+
+def _clean_md(s):
+    s = re.sub(r"<[^>]+>", "", s or "")
+    s = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", s)
+    s = re.sub(r"\s+", " ", s)
+    return s.strip()
+
+
+# ---------------- 各数据源解析 ----------------
+
+def parse_campus2027():
+    """namewyf/Campus2027：README.md 里的 Markdown 表格（校招提前批/正式批/实习篇）。"""
+    path = os.path.join(RECRUIT_DIR, "Campus2027", "README.md")
+    if not os.path.exists(path):
+        return []
+    items = []
+    section, sub = "", ""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            s = raw.strip()
+            if s.startswith("### "):
+                sub = s[4:].strip()
+                continue
+            if s.startswith("## "):
+                section, sub = s[3:].strip(), ""
+                continue
+            if not (s.startswith("|") and s.endswith("|")):
+                continue
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            if len(cells) < 4:
+                continue
+            if cells[0].replace("*", "") == "公司" or set(cells[0]) <= set("-: "):
+                continue
+            company = _clean_md(cells[0]).replace("**", "")
+            link_cell = cells[1] if len(cells) > 1 else ""
+            m = re.search(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", link_cell)
+            if m:
+                status, url = m.group(1).strip(), m.group(2).strip()
+            else:
+                u = re.search(r"https?://[^\s)\]]+", link_cell)
+                status = _clean_md(re.sub(r"https?://[^\s)\]]+", "", link_cell))[:40]
+                url = u.group(0) if u else ""
+            date = norm_date(cells[2] if len(cells) > 2 else "")
+            loc = _clean_md(cells[3] if len(cells) > 3 else "")
+            note = _clean_md(cells[4] if len(cells) > 4 else "")
+            title = " · ".join(x for x in (section, sub, status) if x)
+            text = " ".join(x for x in (company, status, loc, note, section, sub) if x)
+            items.append({
+                "source": "Campus2027",
+                "company": company,
+                "title": title,
+                "location": loc,
+                "date": date,
+                "url": url,
+                "kind": section,
+                "note": note,
+                "text": text[:500],
+            })
+    return items
+
+
+def parse_job_radar():
+    """Jasmine-Liu-min/job-radar：data/jobs.json 已是结构化岗位。"""
+    path = os.path.join(RECRUIT_DIR, "job-radar", "data", "jobs.json")
+    if not os.path.exists(path):
+        return []
+    try:
+        rows = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return []
+    if isinstance(rows, dict):
+        rows = rows.get("jobs") or rows.get("items") or []
+    items = []
+    for j in rows:
+        if not isinstance(j, dict):
+            continue
+        title = str(j.get("title") or "").strip()
+        company = str(j.get("company_name") or "").strip()
+        if not title:
+            continue
+        loc = str(j.get("location") or "").strip()
+        date = norm_date(j.get("publish_time")) or norm_date(j.get("first_seen"))
+        url = str(j.get("official_url") or j.get("backup_url") or "").strip()
+        jd = _clean_md(j.get("jd_text") or "")
+        tags = j.get("tags")
+        note = " ".join(tags) if isinstance(tags, list) else str(tags or "")
+        items.append({
+            "source": "job-radar",
+            "company": company,
+            "title": title,
+            "location": loc,
+            "date": date,
+            "url": url,
+            "kind": str(j.get("org_type") or ""),
+            "note": note.strip(),
+            "text": " ".join(x for x in (company, title, loc, note, jd) if x)[:500],
+        })
+    return items
+
+
+def parse_xbotics():
+    """Xbotics-Embodied-AI-Job：README 链接 + 2025/ 目录下每个 .md 是一条岗位。"""
+    base = os.path.join(RECRUIT_DIR, "Xbotics-Embodied-AI-Job")
+    if not os.path.isdir(base):
+        return []
+    readme = os.path.join(base, "README.md")
+    link_titles = {}
+    if os.path.exists(readme):
+        txt = open(readme, encoding="utf-8", errors="replace").read()
+        for m in re.finditer(r"\[([^\]]+)\]\((\./20\d{2}/[^)\s]+?\.md)\)", txt):
+            rel = urllib.parse.unquote(m.group(1)).lstrip("./").replace("\\", "/")
+            link_titles.setdefault(rel, _clean_md(m.group(1)))
+    items = []
+    for cur, dirs, files in os.walk(base):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for fn in files:
+            if not fn.lower().endswith(".md"):
+                continue
+            full = os.path.join(cur, fn)
+            rel = os.path.relpath(full, base).replace("\\", "/")
+            if rel.lower() == "readme.md":
+                continue
+            try:
+                content = open(full, encoding="utf-8", errors="replace").read()
+            except Exception:
+                continue
+            plain = _clean_md(content)
+            title = link_titles.get(rel)
+            if not title:
+                for line in content.splitlines():
+                    t = _clean_md(line.lstrip("#").strip())
+                    if t:
+                        title = t[:80]
+                        break
+            title = title or os.path.splitext(fn)[0]
+            date = norm_date(os.path.splitext(fn)[0]) or norm_date(rel)
+            ext = re.search(r"https?://[^\s)\]>\"']+", content)
+            url = ext.group(0) if ext else (
+                "https://github.com/Xbotics-Embodied-AI-club/Xbotics-Embodied-AI-Job/blob/main/"
+                + urllib.parse.quote(rel)
+            )
+            company = re.split(r"\s*[-–—|｜]\s*", title)[0][:40]
+            items.append({
+                "source": "Xbotics",
+                "company": company,
+                "title": title,
+                "location": "",
+                "date": date,
+                "url": url,
+                "kind": "具身智能/机器人/嵌入式",
+                "note": rel,
+                "text": " ".join(x for x in (title, plain) if x)[:500],
+            })
+    return items
+
+
+# ---------------- 索引构建 / 更新 ----------------
+
+def build_index():
+    os.makedirs(RECRUIT_DIR, exist_ok=True)
+    items, counts = [], {}
+    for name, fn in (("Campus2027", parse_campus2027), ("job-radar", parse_job_radar), ("Xbotics", parse_xbotics)):
+        try:
+            got = fn()
+        except Exception as e:
+            _out(f"[warn] 解析 {name} 失败：{e}")
+            got = []
+        counts[name] = len(got)
+        items.extend(got)
+    items.sort(key=lambda x: (x.get("date") or "", x["source"], x.get("company") or ""), reverse=True)
+    data = {
+        "built_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "counts": counts,
+        "items": items,
+    }
+    with open(INDEX_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    return data
+
+
+def load_index(rebuild=False):
+    if rebuild or not os.path.exists(INDEX_PATH):
+        return build_index()
+    try:
+        with open(INDEX_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return build_index()
+
+
+def update_sources():
+    os.makedirs(RECRUIT_DIR, exist_ok=True)
+    for name, (dirname, url) in SOURCES.items():
+        folder = os.path.join(RECRUIT_DIR, dirname)
+        if os.path.isdir(os.path.join(folder, ".git")):
+            p = subprocess.run(["git", "-C", folder, "pull", "--ff-only", "--quiet"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode == 0:
+                _out(f"[更新] {name} 已是最新/已拉取")
+            else:
+                _out(f"[warn] {name} 更新失败：{(p.stderr or p.stdout).strip()[:160]}")
+        else:
+            p = subprocess.run(["git", "clone", "--depth", "1", "--quiet", url, folder],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            _out(f"[{'克隆' if p.returncode == 0 else '失败'}] {name}" + ("" if p.returncode == 0 else f"：{p.stderr[:160]}"))
+
+
+# ---------------- 筛选 ----------------
+
+def _contains(hay, word):
+    """短英文词（ai/cv/c++ 等）按词边界匹配，避免 ai 命中 detail。"""
+    w = word.lower()
+    if re.fullmatch(r"[a-z0-9+#.]{1,3}", w):
+        return re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", hay) is not None
+    return w in hay
+
+
+def load_profile(ref):
+    p = ref
+    if not os.path.exists(p):
+        fn = p if p.endswith(".json") else p + ".json"
+        p = os.path.join(ROOT, "profiles", fn)
+    with open(p, encoding="utf-8") as f:
+        return json.load(f), os.path.splitext(os.path.basename(p))[0]
+
+
+def filter_items(items, args, profile=None):
+    kws = [k.strip().lower() for k in (args.keyword or "").split(",") if k.strip()]
+    cities = [c.strip() for c in (args.city or "").split(",") if c.strip()]
+    includes, excludes = [], []
+    if profile:
+        cities = cities or [c for c in profile.get("cities") or [] if c]
+        includes = [str(w).lower() for w in profile.get("include") or [] if str(w).strip()]
+        excludes = [str(w).lower() for w in profile.get("exclude") or [] if str(w).strip()]
+    src_filter = [s.strip().lower() for s in (args.source or "").split(",") if s.strip()]
+    cutoff = ""
+    if args.days and args.days > 0:
+        cutoff = (dt.date.today() - dt.timedelta(days=args.days)).isoformat()
+    today = dt.date.today()
+    junior_flag = bool(getattr(args, "junior_only", False))
+    junior_pat = re.compile(r"实习|校招|应届|秋招|春招|2027|27届|暑期|intern", re.I)
+
+    scored = []
+    for it in items:
+        if src_filter and it.get("source", "").lower() not in src_filter:
+            continue
+        if cutoff:
+            d = it.get("date") or ""
+            if not d or d < cutoff:
+                continue
+        title = it.get("title") or ""
+        title_l = title.lower()
+        loc = it.get("location") or ""
+        hay = " ".join([it.get("company") or "", title, loc, it.get("note") or "",
+                        it.get("text") or ""]).lower()
+        if cities:
+            if loc and not any(c in loc for c in cities) and not re.search(
+                    r"全国|不限|远程|remote|global|全球", loc, re.I):
+                continue
+        if kws and not all(_contains(hay, k) for k in kws):
+            continue
+        is_junior = bool(junior_pat.search(title + " " + (it.get("note") or "")))
+        if junior_flag and not is_junior:
+            continue
+        if not args.all_levels and (SENIOR_PAT.search(title) or ACADEMIC_PAT.search(title)):
+            continue
+        if excludes and any(_contains(title_l, w) for w in excludes):
+            continue
+        score = 0
+        if includes:
+            title_hits = [w for w in includes if _contains(title_l, w)]
+            text_hits = [w for w in includes if w not in title_hits and _contains(hay, w)]
+            if not title_hits and not text_hits:
+                continue
+            score += 6 * len(title_hits) + min(4, len(text_hits))
+        if kws:
+            score += sum(3 if _contains(title_l, k) else 1 for k in kws)
+        if is_junior:
+            score += 3
+        if cities and loc and any(c in loc for c in cities):
+            score += 3
+        d = it.get("date") or ""
+        if d:
+            try:
+                days_ago = (today - dt.date.fromisoformat(d)).days
+                score += max(0, 4 - max(0, days_ago) // 90)
+            except ValueError:
+                pass
+        scored.append((score, it))
+    scored.sort(key=lambda x: (x[1].get("date") or "", x[1].get("source") or ""), reverse=True)
+    scored.sort(key=lambda x: x[0], reverse=True)  # 稳定排序：同分按日期从新到旧
+    return [it for _, it in scored]
+
+
+def _esc(s, n=120):
+    s = str(s or "").replace("|", "\\|").replace("\n", " ").strip()
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def write_shortlist(name, items, limit, args):
+    os.makedirs(REPORTS_DIR, exist_ok=True)
+    path = os.path.join(REPORTS_DIR, f"recruit_shortlist_{name}.md")
+    shown = items[:limit]
+    lines = [
+        f"# 外部招聘合集 · 筛选结果（{name}）",
+        "",
+        f"- 生成时间：{dt.datetime.now().strftime('%Y-%m-%d %H:%M')}",
+        f"- 命中 {len(items)} 条，展示前 {len(shown)} 条"
+        + (f"；时间范围：近 {args.days} 天" if args.days else "")
+        + (f"；关键词：{args.keyword}" if args.keyword else ""),
+        "- 数据来源：GitHub 第三方社区合集，非 Boss 岗位，投递前请以官网为准",
+        "",
+        "| # | 公司 | 岗位/标题 | 地点 | 日期 | 来源 | 链接 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for i, it in enumerate(shown, 1):
+        url = it.get("url") or ""
+        link = f"[投递/详情]({url})" if url else ""
+        lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
+            i, _esc(it.get("company"), 24), _esc(it.get("title"), 70),
+            _esc(it.get("location"), 26) or "-", it.get("date") or "-",
+            it.get("source") or "", link))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def main():
+    ap = argparse.ArgumentParser(description="外部招聘合集参考（Campus2027 / job-radar / Xbotics）")
+    ap.add_argument("--update", action="store_true", help="克隆/更新三个仓库，随后重建索引")
+    ap.add_argument("--build", action="store_true", help="重新解析并生成索引")
+    ap.add_argument("--stats", action="store_true", help="显示各数据源数量与日期范围")
+    ap.add_argument("--profile", default="", help="按 profiles/<name>.json 筛选（也可传路径）")
+    ap.add_argument("--keyword", default="", help="关键词，逗号分隔（全部命中）")
+    ap.add_argument("--city", default="", help="城市，逗号分隔（覆盖 profile.cities）")
+    ap.add_argument("--source", default="", help="来源过滤：Campus2027,job-radar,Xbotics")
+    ap.add_argument("--days", type=int, default=0, help="只要近 N 天的条目（按日期字段，无日期的不计）")
+    ap.add_argument("--limit", type=int, default=30, help="展示/写入条数上限")
+    ap.add_argument("--all-levels", action="store_true", help="不过滤高级/资深/博士/博后等岗位")
+    ap.add_argument("--junior-only", action="store_true", help="只要标题/备注含 实习/校招/应届/2027 等的条目")
+    args = ap.parse_args()
+
+    if args.update:
+        update_sources()
+        data = build_index()
+    elif args.build:
+        data = build_index()
+    else:
+        data = load_index()
+
+    items = data.get("items", [])
+
+    if args.stats or (not args.profile and not args.keyword and not args.update and not args.build):
+        _out(f"索引构建时间：{data.get('built_at')} | 共 {len(items)} 条")
+        for name in SOURCES:
+            sub = [x for x in items if x.get("source") == name]
+            dates = sorted(x["date"] for x in sub if x.get("date"))
+            rng = f"{dates[0]} ~ {dates[-1]}" if dates else "无日期"
+            _out(f"  {name:<10} {len(sub):>5} 条 | 日期范围 {rng}")
+        if not args.profile and not args.keyword:
+            if args.stats:
+                return
+
+    profile, pname = (None, "search")
+    if args.profile:
+        profile, pname = load_profile(args.profile)
+        if not (profile.get("include") or profile.get("exclude")) and not args.keyword:
+            _out(f"[warn] profiles/{pname}.json 没有 include/exclude 岗位族词表（该 profile 可能只用于渲染简历），"
+                 f"请改用 --profile embedded / --profile algo，或加 --keyword 关键词")
+            return
+        _out(f"[profile] {pname} | 城市={profile.get('cities')} | 过滤词={len(profile.get('include') or [])} 个")
+
+    matched = filter_items(items, args, profile)
+    _out(f"[结果] 命中 {len(matched)} 条" + (f"，展示前 {min(len(matched), args.limit)} 条：" if matched else ""))
+    for i, it in enumerate(matched[: args.limit], 1):
+        _out(f"{i:>2}. [{it.get('source')}] {it.get('date') or '----------'} | "
+             f"{it.get('company') or '-'} | {it.get('title') or '-'} | {it.get('location') or '-'}")
+        if it.get("url"):
+            _out(f"    {it['url']}")
+
+    if args.profile:
+        path = write_shortlist(pname, matched, args.limit, args)
+        _out(f"[清单] {path}")
+
+
+if __name__ == "__main__":
+    main()
